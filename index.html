@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TZD Jan Sewa Kendra | Customer Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Firebase Compat CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <!-- PDF Download Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.25s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        /* Colorful Animated Developer Footer */
+        .dev-gradient-text {
+            background: linear-gradient(90deg, #ff4e50, #f9d423, #00f260, #0575e6, #e100ff, #ff4e50);
+            background-size: 300% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: devColorFlow 4s linear infinite;
+        }
+        @keyframes devColorFlow {
+            0% { background-position: 0% center; }
+            100% { background-position: 300% center; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-emerald-300 shrink-0">
+                    <i class="fa-solid fa-landmark text-xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 id="t-shop-title" class="text-base sm:text-xl font-extrabold leading-tight truncate">TZD Jan Sewa Kendra</h1>
+                    <p id="t-shop-address" class="text-[11px] sm:text-xs text-indigo-200 truncate"><i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i>Banrahi, Post Deidiha, Gorakhpur, UP</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="toggleLanguage()" id="lang-toggle-btn" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/40 text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-language text-emerald-300 text-sm"></i> <span id="lang-toggle-label">हिन्दी</span>
+                </button>
+                <a href="admin.html" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved text-emerald-300"></i> <span id="t-admin-btn">Admin Login</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Live Shop Open/Closed Notice Banner -->
+    <div id="shop-notice-banner" class="hidden border-b fade-in">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-center gap-2 text-center text-xs sm:text-sm font-semibold">
+            <i id="shop-notice-icon" class="fa-solid fa-bullhorn shrink-0"></i>
+            <span id="shop-notice-text"></span>
+        </div>
+    </div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Customer Auth View -->
+        <div id="customer-auth-view" class="max-w-md mx-auto my-6 space-y-6 fade-in">
+
+            <!-- Public Order Tracker (Without Login) -->
+            <div class="bg-white rounded-2xl shadow-lg border border-indigo-100 overflow-hidden">
+                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-4 text-white">
+                    <h2 id="t-track-heading" class="text-base font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass-location"></i> Track Order Status (Bina Login)
+                    </h2>
+                    <p id="t-track-sub" class="text-emerald-100 text-[11px] mt-0.5">Apna Order ID (TZD-123456) ya 10-digit Mobile Number daalein</p>
+                </div>
+                <div class="p-5 space-y-4">
+                    <form onsubmit="handlePublicTrack(event)" class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="track-input" required placeholder="e.g. TZD-123456 or 9876543210" class="flex-1 min-w-0 w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                        <button type="submit" id="track-btn" class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm whitespace-nowrap transition">
+                            <i class="fa-solid fa-search mr-1"></i> <span id="t-track-btn">Track</span>
+                        </button>
+                    </form>
+                    <div id="track-results" class="space-y-3 hidden"></div>
+                </div>
+            </div>
+
+            <!-- Login / Sign Up Card -->
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-br from-indigo-600 to-blue-700 px-6 py-6 text-white text-center">
+                    <div class="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-white/20">
+                        <i class="fa-solid fa-id-card text-2xl"></i>
+                    </div>
+                    <h2 id="t-portal-title" class="text-xl font-bold">Customer Portal</h2>
+                    <p id="t-portal-sub" class="text-indigo-100 text-xs mt-1">Login or Sign Up with your Email ID</p>
+                </div>
+
+                <div class="flex border-b border-slate-200">
+                    <button id="auth-tab-login" onclick="switchAuthTab('login')" class="flex-1 py-3 text-sm font-semibold text-indigo-700 border-b-2 border-indigo-600 bg-indigo-50/40">Login</button>
+                    <button id="auth-tab-register" onclick="switchAuthTab('register')" class="flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent">Sign Up (New Account)</button>
+                </div>
+
+                <div class="p-6">
+                    <!-- Login Form -->
+                    <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                        <div>
+                            <label id="t-lbl-login-email" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email ID (Gmail)</label>
+                            <input type="email" id="login-email" required placeholder="e.g. rahul@gmail.com" autocomplete="email" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label id="t-lbl-login-pass" class="block text-xs font-semibold text-slate-600 uppercase">Password</label>
+                                <button id="t-btn-forgot" type="button" onclick="openForgotModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Forgot Password?</button>
+                            </div>
+                            <input type="password" id="login-password" required placeholder="Enter password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition">
+                            <i class="fa-solid fa-right-to-bracket mr-1"></i> <span id="t-btn-login">Login</span>
+                        </button>
+                    </form>
+
+                    <!-- Sign Up Form -->
+                    <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+                        <div>
+                            <label id="t-lbl-reg-name" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Full Name</label>
+                            <input type="text" id="reg-name" required placeholder="Enter your full name" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label id="t-lbl-reg-email" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email ID (For Password Reset)</label>
+                            <input type="email" id="reg-email" required placeholder="e.g. rahul@gmail.com" autocomplete="email" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label id="t-lbl-reg-mobile" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Mobile Number (10 Digits)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 text-sm">+91</span>
+                                <input type="tel" id="reg-mobile" maxlength="10" pattern="[0-9]{10}" required placeholder="e.g. 9876543210" class="w-full pl-12 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                            </div>
+                        </div>
+                        <div>
+                            <label id="t-lbl-reg-pass" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Create Password (Min 6 chars)</label>
+                            <input type="password" id="reg-password" minlength="6" required placeholder="Minimum 6 characters" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition">
+                            <i class="fa-solid fa-user-plus mr-1"></i> <span id="t-btn-register">Create Free Account</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Dashboard View -->
+        <div id="customer-dashboard-view" class="hidden space-y-8 fade-in">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg shrink-0" id="cust-avatar-initial">C</div>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800"><span id="t-greeting">Namaste</span>, <span id="cust-display-name">Customer</span>!</h2>
+                        <p class="text-xs text-slate-500"><i class="fa-solid fa-phone text-emerald-600 mr-1"></i>+91 <span id="cust-display-mobile"></span> | <span id="cust-display-email"></span></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="#my-orders-anchor" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-receipt mr-1"></i><span id="t-btn-mybills">My Bills</span></a>
+                    <button onclick="handleLogout()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold border border-rose-200"><i class="fa-solid fa-right-from-bracket mr-1"></i><span id="t-btn-logout">Logout</span></button>
+                </div>
+            </div>
+
+            <!-- Services Grid -->
+            <div>
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+                    <div>
+                        <h3 id="t-services-title" class="text-lg font-bold text-slate-900">Available Services & Rate Chart</h3>
+                        <p id="t-services-sub" class="text-xs text-slate-500">Order online & track live status.</p>
+                    </div>
+                    <input type="text" id="cust-service-search" oninput="renderServices()" placeholder="Search service..." class="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none bg-white">
+                </div>
+                <div id="customer-services-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="col-span-full text-center py-8 text-slate-400 text-sm">Loading services...</div>
+                </div>
+            </div>
+
+            <!-- My Orders -->
+            <div id="my-orders-anchor" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50">
+                    <div>
+                        <h3 id="t-orders-title" class="text-base font-bold text-slate-900">My Orders & Pending Bills</h3>
+                        <p id="t-orders-sub" class="text-xs text-slate-500">Live updated from TZD Jan Sewa Kendra.</p>
+                    </div>
+                    <span id="cust-total-due-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">Total Pending Due: ₹0</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                                <th id="t-th-id" class="py-3 px-4">Order ID / Date</th>
+                                <th id="t-th-service" class="py-3 px-4">Service & Applicant</th>
+                                <th id="t-th-status" class="py-3 px-4">Status</th>
+                                <th id="t-th-total" class="py-3 px-4 text-right">Total</th>
+                                <th id="t-th-paid" class="py-3 px-4 text-right">Paid</th>
+                                <th id="t-th-due" class="py-3 px-4 text-right">Due</th>
+                                <th id="t-th-actions" class="py-3 px-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customer-orders-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgot-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden fade-in">
+            <div class="bg-indigo-700 px-6 py-4 text-white flex items-center justify-between">
+                <h3 id="t-forgot-title" class="text-base font-bold">Reset Password</h3>
+                <button onclick="document.getElementById('forgot-modal').classList.add('hidden')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="handleForgotPassword(event)" class="p-6 space-y-4">
+                <p id="t-forgot-desc" class="text-xs text-slate-600">Apna registered <strong>Email ID (Gmail)</strong> daalein. Hum aapko password reset karne ka link email par bhej denge.</p>
+                <input type="email" id="forgot-email" required placeholder="Enter your registered email" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                <div class="flex gap-2">
+                    <button id="t-forgot-cancel" type="button" onclick="document.getElementById('forgot-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+                    <button id="t-forgot-send" type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm">Send Reset Link</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Place Order Modal -->
+    <div id="order-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden fade-in my-auto">
+            <div class="bg-indigo-700 px-6 py-4 text-white flex items-center justify-between">
+                <div>
+                    <h3 id="t-order-title" class="text-base font-bold">Place Service Order</h3>
+                    <p id="order-modal-service-name" class="text-xs text-indigo-100"></p>
+                </div>
+                <button onclick="document.getElementById('order-modal').classList.add('hidden')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="order-form" onsubmit="handlePlaceOrder(event)" class="p-6 space-y-4">
+                <input type="hidden" id="order-service-id">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex justify-between items-center">
+                    <span id="t-order-charge" class="text-xs font-semibold text-emerald-800">Service Charge:</span>
+                    <span id="order-modal-price" class="text-lg font-extrabold text-emerald-700">₹0</span>
+                </div>
+                <div id="order-modal-docs" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+                <div>
+                    <label id="t-order-applicant" class="block text-xs font-semibold text-slate-600 mb-1">Applicant Full Name *</label>
+                    <input type="text" id="order-applicant-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none">
+                </div>
+                <div>
+                    <label id="t-order-notes" class="block text-xs font-semibold text-slate-600 mb-1">Notes (Optional)</label>
+                    <textarea id="order-notes" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"></textarea>
+                </div>
+                <!-- Document Photo Upload (Cloudinary Free) -->
+                <div>
+                    <label id="t-order-upload" class="block text-xs font-semibold text-slate-600 mb-1">Upload Document Photo (Optional)</label>
+                    <input type="file" id="order-doc-file" accept="image/*" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                    <p id="upload-status-text" class="text-[11px] text-slate-500 mt-1">Photo select karein (JPG/PNG). Order confirm karte hi upload ho jayegi.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button id="t-order-cancel" type="button" onclick="document.getElementById('order-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+                    <button type="submit" id="confirm-order-btn" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Confirm Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- UPI Payment Modal -->
+    <div id="upi-modal" class="fixed inset-0 z-[60] bg-slate-900/75 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden fade-in my-auto">
+            <div class="bg-gradient-to-r from-emerald-700 to-teal-700 px-5 py-4 text-white flex items-center justify-between">
+                <div>
+                    <h3 id="t-upi-title" class="text-base font-bold"><i class="fa-solid fa-qrcode mr-1.5"></i>UPI Payment</h3>
+                    <p id="upi-order-code" class="text-[11px] text-emerald-100"></p>
+                </div>
+                <button onclick="document.getElementById('upi-modal').classList.add('hidden')" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 text-center space-y-4">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+                    <p id="t-upi-amt-lbl" class="text-[11px] text-emerald-700 font-semibold uppercase">Amount to Pay</p>
+                    <p id="upi-amount-display" class="text-2xl font-extrabold text-emerald-800">₹0</p>
+                </div>
+                
+                <!-- Dynamic QR Code -->
+                <div class="inline-block p-3 bg-white border-2 border-slate-200 rounded-2xl shadow-sm">
+                    <img id="upi-qr-img" src="" alt="UPI QR Code" class="w-44 h-44 mx-auto object-contain rounded-lg">
+                    <p class="text-[11px] font-mono text-slate-600 mt-2 select-all" id="upi-id-text"></p>
+                </div>
+
+                <!-- Pay via UPI App Button -->
+                <a id="upi-pay-link" href="#" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button"></i> <span id="t-upi-pay-app">Pay via UPI App (PhonePe / GPay)</span>
+                </a>
+
+                <!-- Optional UTR Submission -->
+                <form onsubmit="submitUTR(event)" class="text-left border-t border-slate-200 pt-3 space-y-2">
+                    <label id="t-upi-utr-lbl" class="block text-[11px] font-semibold text-slate-600">Payment karne ke baad UTR / Ref No. daalein:</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="upi-utr-input" required placeholder="e.g. 435612345678" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button id="t-upi-utr-btn" type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Submit</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div id="receipt-modal" class="fixed inset-0 z-50 bg-slate-900/70 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden fade-in my-auto">
+            <div id="printable-receipt-area" class="p-6 bg-white">
+                <div class="flex justify-between items-start gap-2 border-b-2 border-indigo-900 pb-4 mb-5">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-indigo-900 leading-tight">TZD Jan Sewa Kendra</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Banrahi, Post Deidiha, Gorakhpur, UP</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span id="t-rec-badge" class="bg-indigo-50 text-indigo-800 font-bold text-[11px] px-2.5 py-1 rounded border border-indigo-200 whitespace-nowrap inline-block">Payment Receipt</span>
+                        <p id="rec-no" class="text-xs font-mono font-bold mt-2 whitespace-nowrap"></p>
+                        <p id="rec-date" class="text-[11px] text-slate-500 whitespace-nowrap"></p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4 text-xs mb-5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <p id="t-rec-cust-lbl" class="text-slate-400 uppercase font-semibold text-[10px]">Customer</p>
+                        <p id="rec-cust-name" class="font-bold text-sm"></p>
+                        <p id="rec-cust-mobile" class="text-slate-600"></p>
+                    </div>
+                    <div class="text-right">
+                        <p id="t-rec-stat-lbl" class="text-slate-400 uppercase font-semibold text-[10px]">Status & Mode</p>
+                        <p id="rec-status" class="font-bold text-indigo-700 text-sm"></p>
+                        <p id="rec-mode" class="text-slate-600"></p>
+                    </div>
+                </div>
+                <div class="space-y-2 text-sm border-t border-slate-200 pt-3">
+                    <div class="flex justify-between"><span id="t-rec-srv-lbl" class="text-slate-600">Service</span><span id="rec-service-name" class="font-bold text-right"></span></div>
+                    <div class="flex justify-between"><span id="t-rec-tot-lbl" class="text-slate-600">Total Bill</span><span id="rec-total" class="font-bold"></span></div>
+                    <div class="flex justify-between text-emerald-700"><span id="t-rec-paid-lbl">Paid Amount</span><span id="rec-paid" class="font-bold"></span></div>
+                    <div class="flex justify-between text-base border-t-2 border-dashed border-slate-300 pt-2">
+                        <span id="t-rec-due-lbl" class="font-bold">Pending Due</span><span id="rec-due" class="font-extrabold text-amber-700"></span>
+                    </div>
+                    <div id="rec-utr-row" class="hidden flex justify-between text-xs text-slate-500 pt-1">
+                        <span>Submitted UTR:</span><span id="rec-utr" class="font-mono font-semibold text-slate-700"></span>
+                    </div>
+                </div>
+            </div>
+            <!-- Modal Footer Buttons -->
+            <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
+                <button id="t-rec-close" onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm transition">
+                    Close
+                </button>
+                <button id="rec-pay-upi-btn" onclick="openUpiModalFromReceipt()" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-qrcode"></i> Pay via UPI
+                </button>
+                <button onclick="downloadReceiptPDF()" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-file-pdf"></i> PDF
+                </button>
+                <button onclick="shareReceiptWhatsApp()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-brands fa-whatsapp"></i> Share
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Animated Footer -->
+    <footer class="mt-auto bg-slate-900 text-slate-300 py-4 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-xs sm:text-sm font-medium">
+                © 2026 TZD Jan Sewa Kendra &nbsp;|&nbsp;
+                <span class="dev-gradient-text font-extrabold tracking-wide text-sm sm:text-base">
+                    Developed By : Rahul Dubey
+                </span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // ====== HINDI / ENGLISH LANGUAGE SYSTEM ======
+        let currentLang = localStorage.getItem('tzd_lang') || 'en';
+
+        const TRANSLATIONS = {
+            en: {
+                toggleLabel: 'हिन्दी',
+                shopTitle: 'TZD Jan Sewa Kendra',
+                shopAddress: 'Banrahi, Post Deidiha, Gorakhpur, UP',
+                adminBtn: 'Admin Login',
+                trackHeading: 'Track Order Status (Bina Login)',
+                trackSub: 'Apna Order ID (TZD-123456) ya 10-digit Mobile Number daalein',
+                trackPlaceholder: 'e.g. TZD-123456 or 9876543210',
+                trackBtn: 'Track',
+                portalTitle: 'Customer Portal',
+                portalSub: 'Login or Sign Up with your Email ID',
+                tabLogin: 'Login',
+                tabRegister: 'Sign Up (New Account)',
+                lblLoginEmail: 'Email ID (Gmail)',
+                lblLoginPass: 'Password',
+                btnForgot: 'Forgot Password?',
+                btnLogin: 'Login',
+                lblRegName: 'Full Name',
+                lblRegEmail: 'Email ID (For Password Reset)',
+                lblRegMobile: 'Mobile Number (10 Digits)',
+                lblRegPass: 'Create Password (Min 6 chars)',
+                btnRegister: 'Create Free Account',
+                greeting: 'Namaste',
+                btnMyBills: 'My Bills',
+                btnLogout: 'Logout',
+                servicesTitle: 'Available Services & Rate Chart',
+                servicesSub: 'Order online & track live status.',
+                searchServicePlaceholder: 'Search service...',
+                orderNow: 'Order Now',
+                ordersTitle: 'My Orders & Pending Bills',
+                ordersSub: 'Live updated from TZD Jan Sewa Kendra.',
+                totalDuePrefix: 'Total Pending Due: ',
+                thId: 'Order ID / Date',
+                thService: 'Service & Applicant',
+                thStatus: 'Status',
+                thTotal: 'Total',
+                thPaid: 'Paid',
+                thDue: 'Due',
+                thActions: 'Actions',
+                btnDownload: 'Download',
+                btnDownloadCert: 'Download Ready Certificate',
+                btnPay: 'Pay',
+                btnReceipt: 'Receipt',
+                forgotTitle: 'Reset Password',
+                forgotCancel: 'Cancel',
+                forgotSend: 'Send Reset Link',
+                orderTitle: 'Place Service Order',
+                orderCharge: 'Service Charge:',
+                orderApplicant: 'Applicant Full Name *',
+                orderNotes: 'Notes (Optional)',
+                orderUpload: 'Upload Document Photo (Optional)',
+                orderCancel: 'Cancel',
+                orderConfirm: 'Confirm Order',
+                upiTitle: 'UPI Payment',
+                upiAmtLbl: 'Amount to Pay',
+                upiPayApp: 'Pay via UPI App (PhonePe / GPay)',
+                upiUtrLbl: 'Payment karne ke baad UTR / Ref No. daalein:',
+                upiUtrBtn: 'Submit',
+                recBadge: 'Payment Receipt',
+                recCustLbl: 'Customer',
+                recStatLbl: 'Status & Mode',
+                recSrvLbl: 'Service',
+                recTotLbl: 'Total Bill',
+                recPaidLbl: 'Paid Amount',
+                recDueLbl: 'Pending Due',
+                recClose: 'Close',
+                adminMsgLbl: 'Admin Message:'
+            },
+            hi: {
+                toggleLabel: 'English',
+                shopTitle: 'TZD जन सेवा केंद्र',
+                shopAddress: 'बनराही, पोस्ट देईडीहा, गोरखपुर, यूपी',
+                adminBtn: 'एडमिन लॉगिन',
+                trackHeading: 'ऑर्डर स्टेटस चेक करें (बिना लॉगिन)',
+                trackSub: 'अपना ऑर्डर आईडी (TZD-123456) या 10 अंकों का मोबाइल नंबर डालें',
+                trackPlaceholder: 'जैसे TZD-123456 या 9876543210',
+                trackBtn: 'खोजें',
+                portalTitle: 'ग्राहक पोर्टल',
+                portalSub: 'अपने ईमेल आईडी से लॉगिन या नया खाता बनाएं',
+                tabLogin: 'लॉगिन',
+                tabRegister: 'नया खाता (साइन अप)',
+                lblLoginEmail: 'ईमेल आईडी (Gmail)',
+                lblLoginPass: 'पासवर्ड',
+                btnForgot: 'पासवर्ड भूल गए?',
+                btnLogin: 'लॉगिन करें',
+                lblRegName: 'पूरा नाम',
+                lblRegEmail: 'ईमेल आईडी (पासवर्ड रीसेट के लिए)',
+                lblRegMobile: 'मोबाइल नंबर (10 अंक)',
+                lblRegPass: 'नया पासवर्ड बनाएं (कम से कम 6 अक्षर)',
+                btnRegister: 'फ्री खाता बनाएं',
+                greeting: 'नमस्ते',
+                btnMyBills: 'मेरे बिल',
+                btnLogout: 'लॉगआउट',
+                servicesTitle: 'उपलब्ध सेवाएं और रेट चार्ट',
+                servicesSub: 'ऑनलाइन ऑर्डर करें और लाइव स्टेटस देखें।',
+                searchServicePlaceholder: 'सेवा खोजें...',
+                orderNow: 'ऑर्डर करें',
+                ordersTitle: 'मेरे ऑर्डर और बाकी बिल',
+                ordersSub: 'TZD जन सेवा केंद्र से लाइव अपडेट।',
+                totalDuePrefix: 'कुल बाकी राशि: ',
+                thId: 'ऑर्डर आईडी / तारीख',
+                thService: 'सेवा और आवेदक',
+                thStatus: 'स्थिति',
+                thTotal: 'कुल बिल',
+                thPaid: 'जमा',
+                thDue: 'बाकी',
+                thActions: 'विकल्प',
+                btnDownload: 'डाउनलोड',
+                btnDownloadCert: 'तैयार सर्टिफिकेट डाउनलोड करें',
+                btnPay: 'पेमेंट',
+                btnReceipt: 'रसीद',
+                forgotTitle: 'पासवर्ड रीसेट करें',
+                forgotCancel: 'रद्द करें',
+                forgotSend: 'रीसेट लिंक भेजें',
+                orderTitle: 'ऑर्डर करें',
+                orderCharge: 'सेवा शुल्क:',
+                orderApplicant: 'आवेदक का पूरा नाम *',
+                orderNotes: 'अन्य जानकारी (वैकल्पिक)',
+                orderUpload: 'डॉक्यूमेंट फोटो अपलोड करें (वैकल्पिक)',
+                orderCancel: 'रद्द करें',
+                orderConfirm: 'ऑर्डर पक्का करें',
+                upiTitle: 'UPI पेमेंट',
+                upiAmtLbl: 'भुगतान की राशि',
+                upiPayApp: 'UPI ऐप से पेमेंट करें (PhonePe / GPay)',
+                upiUtrLbl: 'पेमेंट करने के बाद UTR / Ref नंबर डालें:',
+                upiUtrBtn: 'जमा करें',
+                recBadge: 'पेमेंट रसीद',
+                recCustLbl: 'ग्राहक',
+                recStatLbl: 'स्थिति व माध्यम',
+                recSrvLbl: 'सेवा',
+                recTotLbl: 'कुल बिल',
+                recPaidLbl: 'जमा राशि',
+                recDueLbl: 'बाकी राशि',
+                recClose: 'बंद करें',
+                adminMsgLbl: 'एडमिन संदेश:'
+            }
+        };
+
+        function t(key) {
+            return (TRANSLATIONS[currentLang] && TRANSLATIONS[currentLang][key]) || TRANSLATIONS.en[key] || key;
+        }
+
+        function applyLanguage() {
+            document.getElementById('lang-toggle-label').textContent = t('toggleLabel');
+            document.getElementById('t-shop-title').textContent = t('shopTitle');
+            document.getElementById('t-shop-address').innerHTML = `<i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i>${t('shopAddress')}`;
+            document.getElementById('t-admin-btn').textContent = t('adminBtn');
+            document.getElementById('t-track-heading').innerHTML = `<i class="fa-solid fa-magnifying-glass-location"></i> ${t('trackHeading')}`;
+            document.getElementById('t-track-sub').textContent = t('trackSub');
+            document.getElementById('track-input').placeholder = t('trackPlaceholder');
+            document.getElementById('t-track-btn').textContent = t('trackBtn');
+            document.getElementById('t-portal-title').textContent = t('portalTitle');
+            document.getElementById('t-portal-sub').textContent = t('portalSub');
+            document.getElementById('auth-tab-login').textContent = t('tabLogin');
+            document.getElementById('auth-tab-register').textContent = t('tabRegister');
+            document.getElementById('t-lbl-login-email').textContent = t('lblLoginEmail');
+            document.getElementById('t-lbl-login-pass').textContent = t('lblLoginPass');
+            document.getElementById('t-btn-forgot').textContent = t('btnForgot');
+            document.getElementById('t-btn-login').textContent = t('btnLogin');
+            document.getElementById('t-lbl-reg-name').textContent = t('lblRegName');
+            document.getElementById('t-lbl-reg-email').textContent = t('lblRegEmail');
+            document.getElementById('t-lbl-reg-mobile').textContent = t('lblRegMobile');
+            document.getElementById('t-lbl-reg-pass').textContent = t('lblRegPass');
+            document.getElementById('t-btn-register').textContent = t('btnRegister');
+            document.getElementById('t-greeting').textContent = t('greeting');
+            document.getElementById('t-btn-mybills').textContent = t('btnMyBills');
+            document.getElementById('t-btn-logout').textContent = t('btnLogout');
+            document.getElementById('t-services-title').textContent = t('servicesTitle');
+            document.getElementById('t-services-sub').textContent = t('servicesSub');
+            document.getElementById('cust-service-search').placeholder = t('searchServicePlaceholder');
+            document.getElementById('t-orders-title').textContent = t('ordersTitle');
+            document.getElementById('t-orders-sub').textContent = t('ordersSub');
+            document.getElementById('t-th-id').textContent = t('thId');
+            document.getElementById('t-th-service').textContent = t('thService');
+            document.getElementById('t-th-status').textContent = t('thStatus');
+            document.getElementById('t-th-total').textContent = t('thTotal');
+            document.getElementById('t-th-paid').textContent = t('thPaid');
+            document.getElementById('t-th-due').textContent = t('thDue');
+            document.getElementById('t-th-actions').textContent = t('thActions');
+            document.getElementById('t-forgot-title').textContent = t('forgotTitle');
+            document.getElementById('t-forgot-cancel').textContent = t('forgotCancel');
+            document.getElementById('t-forgot-send').textContent = t('forgotSend');
+            document.getElementById('t-order-title').textContent = t('orderTitle');
+            document.getElementById('t-order-charge').textContent = t('orderCharge');
+            document.getElementById('t-order-applicant').textContent = t('orderApplicant');
+            document.getElementById('t-order-notes').textContent = t('orderNotes');
+            document.getElementById('t-order-upload').textContent = t('orderUpload');
+            document.getElementById('t-order-cancel').textContent = t('orderCancel');
+            document.getElementById('confirm-order-btn').textContent = t('orderConfirm');
+            document.getElementById('t-upi-title').innerHTML = `<i class="fa-solid fa-qrcode mr-1.5"></i>${t('upiTitle')}`;
+            document.getElementById('t-upi-amt-lbl').textContent = t('upiAmtLbl');
+            document.getElementById('t-upi-pay-app').textContent = t('upiPayApp');
+            document.getElementById('t-upi-utr-lbl').textContent = t('upiUtrLbl');
+            document.getElementById('t-upi-utr-btn').textContent = t('upiUtrBtn');
+            document.getElementById('t-rec-badge').textContent = t('recBadge');
+            document.getElementById('t-rec-cust-lbl').textContent = t('recCustLbl');
+            document.getElementById('t-rec-stat-lbl').textContent = t('recStatLbl');
+            document.getElementById('t-rec-srv-lbl').textContent = t('recSrvLbl');
+            document.getElementById('t-rec-tot-lbl').textContent = t('recTotLbl');
+            document.getElementById('t-rec-paid-lbl').textContent = t('recPaidLbl');
+            document.getElementById('t-rec-due-lbl').textContent = t('recDueLbl');
+            document.getElementById('t-rec-close').textContent = t('recClose');
+
+            renderServices();
+            renderOrders();
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'hi' : 'en';
+            localStorage.setItem('tzd_lang', currentLang);
+            applyLanguage();
+        }
+        // ==============================================
+
+        // ====== AAPKA UPI ID AUR NAAM ======
+        const SHOP_UPI_ID = "dubey211992@ybl";
+        const SHOP_NAME = "TZD Jan Sewa Kendra";
+        // ===================================
+
+        // ====== CLOUDINARY CONFIG ======
+        const CLOUDINARY_CLOUD_NAME = "i0fsebjx";
+        const CLOUDINARY_UPLOAD_PRESET = "tzd_docs";
+        // ===============================
+
+        // Exact Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyDARLMGxusVHrhjFdMnMZRey951ewGAkzM",
+            authDomain: "tzd-jan-sewa-kendra.firebaseapp.com",
+            projectId: "tzd-jan-sewa-kendra",
+            storageBucket: "tzd-jan-sewa-kendra.firebasestorage.app",
+            messagingSenderId: "592519976985",
+            appId: "1:592519976985:web:7e68442e46ef77170bf288",
+            measurementId: "G-B6Y5WRNHY0"
+        };
+
+        // Named App for Customer (Admin se alag session ke liye)
+        const customerApp = firebase.initializeApp(firebaseConfig, 'customerApp');
+        const auth = customerApp.auth();
+        const db = customerApp.firestore();
+
+        const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const color = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-indigo-600' : 'bg-emerald-600');
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium fade-in ${color}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 4000);
+        }
+
+        // ====== LIVE SHOP OPEN/CLOSED NOTICE BANNER ======
+        function listenShopNotice() {
+            const banner = document.getElementById('shop-notice-banner');
+            const textEl = document.getElementById('shop-notice-text');
+            const iconEl = document.getElementById('shop-notice-icon');
+
+            db.collection('settings').doc('shopNotice').onSnapshot((doc) => {
+                if (!doc.exists) {
+                    banner.classList.add('hidden');
+                    return;
+                }
+                const data = doc.data();
+                if (!data.enabled || !data.message) {
+                    banner.classList.add('hidden');
+                    return;
+                }
+
+                textEl.textContent = data.message;
+                if (data.type === 'closed') {
+                    banner.className = 'bg-rose-600 text-white border-b border-rose-700 fade-in';
+                    iconEl.className = 'fa-solid fa-circle-exclamation shrink-0';
+                } else if (data.type === 'open') {
+                    banner.className = 'bg-emerald-600 text-white border-b border-emerald-700 fade-in';
+                    iconEl.className = 'fa-solid fa-circle-check shrink-0';
+                } else {
+                    banner.className = 'bg-amber-400 text-slate-900 border-b border-amber-500 fade-in';
+                    iconEl.className = 'fa-solid fa-bullhorn shrink-0';
+                }
+                banner.classList.remove('hidden');
+            }, () => {
+                banner.classList.add('hidden');
+            });
+        }
+        listenShopNotice();
+        // =================================================
+
+        // ====== PUBLIC ORDER TRACKER (WITHOUT LOGIN) ======
+        let trackUnsubscribe = null;
+
+        function getStatusBadgeClass(status) {
+            if (status === 'Completed') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            if (status === 'Processing') return 'bg-blue-100 text-blue-800 border-blue-200';
+            return 'bg-amber-100 text-amber-800 border-amber-200';
+        }
+
+        function handlePublicTrack(e) {
+            e.preventDefault();
+            const raw = document.getElementById('track-input').value.trim();
+            const resultsDiv = document.getElementById('track-results');
+            const btn = document.getElementById('track-btn');
+
+            if (!raw) return;
+
+            if (trackUnsubscribe) {
+                trackUnsubscribe();
+                trackUnsubscribe = null;
+            }
+
+            resultsDiv.classList.remove('hidden');
+            resultsDiv.innerHTML = `<div class="text-center py-4 text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> ${currentLang === 'hi' ? 'स्थिति चेक हो रही है...' : 'Order status check ho raha hai...'}</div>`;
+            btn.disabled = true;
+
+            const isOrderId = /^tzd-/i.test(raw);
+            let query;
+            if (isOrderId) {
+                query = db.collection('orders').where('orderCode', '==', raw.toUpperCase());
+            } else {
+                const digitsOnly = raw.replace(/\D/g, '');
+                if (digitsOnly.length === 10) {
+                    query = db.collection('orders').where('customerMobile', '==', digitsOnly);
+                } else {
+                    query = db.collection('orders').where('orderCode', '==', raw.toUpperCase());
+                }
+            }
+
+            trackUnsubscribe = query.onSnapshot((snapshot) => {
+                btn.disabled = false;
+                if (snapshot.empty) {
+                    resultsDiv.innerHTML = `
+                        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs text-rose-700 font-medium">
+                            <i class="fa-solid fa-circle-exclamation mr-1"></i> ${currentLang === 'hi' ? 'कोई ऑर्डर नहीं मिला। सही ऑर्डर आईडी या मोबाइल नंबर जांचें।' : 'Koi order nahi mila. Sahi Order ID (e.g. TZD-123456) ya 10-digit Mobile Number check karein.'}
+                        </div>`;
+                    return;
+                }
+
+                const orders = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+                resultsDiv.innerHTML = orders.map(o => {
+                    const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+                    const curStatus = o.status || 'Pending';
+                    return `
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 fade-in">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono font-bold text-indigo-700 text-xs">${o.orderCode}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadgeClass(curStatus)}">${curStatus}</span>
+                            </div>
+                            <div class="text-xs">
+                                <p class="font-bold text-slate-800">${o.serviceName}</p>
+                                <p class="text-slate-500 mt-0.5">${currentLang === 'hi' ? 'आवेदक' : 'Applicant'}: ${o.applicantName || o.customerName} • ${o.date}</p>
+                            </div>
+                            ${o.adminRemark ? `
+                                <div class="bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 text-[11px] text-amber-900">
+                                    <strong class="block mb-0.5"><i class="fa-solid fa-comment-dots mr-1"></i>${t('adminMsgLbl')}</strong>
+                                    <span>${o.adminRemark}</span>
+                                </div>
+                            ` : ''}
+                            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-center text-[11px]">
+                                <div><span class="text-slate-500 block">${t('thTotal')}</span><span class="font-bold text-slate-800">${formatINR(o.totalAmount)}</span></div>
+                                <div><span class="text-slate-500 block">${t('thPaid')}</span><span class="font-bold text-emerald-600">${formatINR(o.paidAmount)}</span></div>
+                                <div><span class="text-slate-500 block">${t('thDue')}</span><span class="font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'}">${formatINR(due)}</span></div>
+                            </div>
+                            ${o.readyCertUrl ? `
+                                <a href="${o.readyCertUrl}" target="_blank" download class="mt-2 w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+                                    <i class="fa-solid fa-file-arrow-down"></i> ${t('btnDownloadCert')}
+                                </a>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }, (err) => {
+                btn.disabled = false;
+                resultsDiv.innerHTML = `
+                    <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs text-rose-700">
+                        Status load nahi ho paya (${err.code}). Kripya thodi der baad try karein.
+                    </div>`;
+            });
+        }
+        // ==================================================
+
+        async function uploadToCloudinary(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            if (!res.ok) throw new Error('Image upload fail ho gaya');
+            const data = await res.json();
+            return data.secure_url;
+        }
+
+        let currentUserProfile = null;
+        let allServices = [];
+        let myOrders = [];
+        let activeReceiptOrder = null;
+        let activeUpiOrder = null;
+
+        function switchAuthTab(tab) {
+            const tabLogin = document.getElementById('auth-tab-login');
+            const tabReg = document.getElementById('auth-tab-register');
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden'); regForm.classList.add('hidden');
+                tabLogin.className = 'flex-1 py-3 text-sm font-semibold text-indigo-700 border-b-2 border-indigo-600 bg-indigo-50/40';
+                tabReg.className = 'flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent';
+            } else {
+                regForm.classList.remove('hidden'); loginForm.classList.add('hidden');
+                tabReg.className = 'flex-1 py-3 text-sm font-semibold text-emerald-700 border-b-2 border-emerald-600 bg-emerald-50/40';
+                tabLogin.className = 'flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent';
+            }
+        }
+
+        function openForgotModal() {
+            const loginEmail = document.getElementById('login-email').value.trim();
+            document.getElementById('forgot-email').value = loginEmail;
+            document.getElementById('forgot-modal').classList.remove('hidden');
+        }
+
+        function handleForgotPassword(e) {
+            e.preventDefault();
+            const email = document.getElementById('forgot-email').value.trim();
+            auth.sendPasswordResetEmail(email)
+                .then(() => {
+                    document.getElementById('forgot-modal').classList.add('hidden');
+                    showToast('Password reset link aapke Email par bhej diya gaya hai! (Spam folder bhi check karein)', 'success');
+                })
+                .catch((err) => {
+                    if (err.code === 'auth/user-not-found') {
+                        showToast('Yeh Email ID registered nahi hai!', 'error');
+                    } else if (err.code === 'auth/invalid-email') {
+                        showToast('Sahi Email ID daalein!', 'error');
+                    } else {
+                        showToast('Error: ' + err.message, 'error');
+                    }
+                });
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const email = document.getElementById('reg-email').value.trim();
+            const mobile = document.getElementById('reg-mobile').value.trim();
+            const password = document.getElementById('reg-password').value;
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .then((cred) => {
+                    return db.collection('users').doc(cred.user.uid).set({
+                        uid: cred.user.uid, name, email, mobile, role: 'customer', createdAt: new Date().toISOString()
+                    });
+                })
+                .then(() => {
+                    showToast('Account ban gaya! Welcome ' + name);
+                    document.getElementById('register-form').reset();
+                })
+                .catch((err) => {
+                    if (err.code === 'auth/email-already-in-use') {
+                        showToast('Yeh Email ID pehle se registered hai!', 'error');
+                    } else {
+                        showToast(err.message, 'error');
+                    }
+                });
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then(() => {
+                    showToast('Login successful!');
+                    document.getElementById('login-form').reset();
+                })
+                .catch(() => {
+                    showToast('Galat Email ID ya password!', 'error');
+                });
+        }
+
+        function handleLogout() {
+            auth.signOut();
+        }
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                try {
+                    const snap = await db.collection('users').doc(user.uid).get();
+                    currentUserProfile = snap.exists ? snap.data() : { name: 'Customer', email: user.email, mobile: '' };
+                } catch (e) {
+                    currentUserProfile = { name: 'Customer', email: user.email, mobile: '' };
+                }
+                document.getElementById('customer-auth-view').classList.add('hidden');
+                document.getElementById('customer-dashboard-view').classList.remove('hidden');
+                document.getElementById('cust-display-name').textContent = currentUserProfile.name;
+                document.getElementById('cust-display-mobile').textContent = currentUserProfile.mobile || 'N/A';
+                document.getElementById('cust-display-email').textContent = currentUserProfile.email || user.email;
+                document.getElementById('cust-avatar-initial').textContent = (currentUserProfile.name || 'C').charAt(0).toUpperCase();
+                listenServices();
+                listenMyOrders(user.uid);
+            } else {
+                document.getElementById('customer-auth-view').classList.remove('hidden');
+                document.getElementById('customer-dashboard-view').classList.add('hidden');
+            }
+        });
+
+        function listenServices() {
+            db.collection('services').onSnapshot((snapshot) => {
+                allServices = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderServices();
+            });
+        }
+
+        function renderServices() {
+            const q = (document.getElementById('cust-service-search').value || '').toLowerCase();
+            const grid = document.getElementById('customer-services-grid');
+            const filtered = allServices.filter(s => (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q));
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400 text-sm">${currentLang === 'hi' ? 'अभी कोई सेवा उपलब्ध नहीं है।' : 'Abhi koi service add nahi hai.'}</div>`;
+                return;
+            }
+            grid.innerHTML = filtered.map(s => `
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${s.category}</span>
+                            <span class="text-lg font-extrabold text-emerald-600">${formatINR(s.price)}</span>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-900">${s.name}</h4>
+                        <p class="text-xs text-slate-500 mt-1">${s.desc || ''}</p>
+                    </div>
+                    <button onclick="openOrder('${s.id}')" class="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">${t('orderNow')}</button>
+                </div>
+            `).join('');
+        }
+
+        function openOrder(id) {
+            const s = allServices.find(x => x.id === id);
+            if (!s) return;
+            document.getElementById('order-service-id').value = s.id;
+            document.getElementById('order-modal-service-name').textContent = s.name;
+            document.getElementById('order-modal-price').textContent = formatINR(s.price);
+            document.getElementById('order-modal-docs').innerHTML = `<strong>${currentLang === 'hi' ? 'ज़रूरी कागज़:' : 'Documents:'}</strong> ${s.desc || 'Contact center'}`;
+            document.getElementById('order-applicant-name').value = currentUserProfile?.name || '';
+            document.getElementById('order-notes').value = '';
+            document.getElementById('order-doc-file').value = '';
+            document.getElementById('upload-status-text').textContent = currentLang === 'hi' ? 'फोटो चुनें (JPG/PNG)। ऑर्डर कन्फर्म करते ही अपलोड हो जाएगी।' : 'Photo select karein (JPG/PNG). Order confirm karte hi upload ho jayegi.';
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        async function handlePlaceOrder(e) {
+            e.preventDefault();
+            const sId = document.getElementById('order-service-id').value;
+            const s = allServices.find(x => x.id === sId);
+            if (!s || !auth.currentUser) return;
+
+            const fileInput = document.getElementById('order-doc-file');
+            const statusText = document.getElementById('upload-status-text');
+            const submitBtn = document.getElementById('confirm-order-btn');
+            let documentUrl = '';
+
+            submitBtn.disabled = true;
+            try {
+                if (fileInput.files.length > 0) {
+                    statusText.textContent = 'Photo upload ho rahi hai, please wait...';
+                    showToast('Document upload ho raha hai...', 'info');
+                    documentUrl = await uploadToCloudinary(fileInput.files[0]);
+                }
+
+                const orderCode = 'TZD-' + Math.floor(100000 + Math.random() * 900000);
+                await db.collection('orders').add({
+                    orderCode,
+                    date: new Date().toISOString().split('T')[0],
+                    userId: auth.currentUser.uid,
+                    customerName: currentUserProfile.name,
+                    customerMobile: currentUserProfile.mobile || '',
+                    customerEmail: currentUserProfile.email || auth.currentUser.email,
+                    applicantName: document.getElementById('order-applicant-name').value.trim(),
+                    serviceName: s.name,
+                    notes: document.getElementById('order-notes').value.trim(),
+                    documentUrl,
+                    readyCertUrl: '',
+                    adminRemark: '',
+                    status: 'Pending',
+                    totalAmount: Number(s.price),
+                    paidAmount: 0,
+                    paymentMode: 'Pending',
+                    utrNumber: '',
+                    createdAt: Date.now()
+                });
+
+                document.getElementById('order-modal').classList.add('hidden');
+                showToast(`Order ${orderCode} place ho gaya!`);
+            } catch (err) {
+                statusText.textContent = 'Upload me dikkat aayi, dubara try karein.';
+                showToast('Error: ' + err.message, 'error');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        function listenMyOrders(uid) {
+            db.collection('orders').where('userId', '==', uid).onSnapshot((snapshot) => {
+                myOrders = snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                renderOrders();
+            });
+        }
+
+        function renderOrders() {
+            const tbody = document.getElementById('customer-orders-tbody');
+            let totalDue = 0;
+            myOrders.forEach(o => totalDue += Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0)));
+            document.getElementById('cust-total-due-badge').textContent = `${t('totalDuePrefix')}${formatINR(totalDue)}`;
+
+            if (myOrders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400 text-sm">${currentLang === 'hi' ? 'आपने अभी तक कोई ऑर्डर नहीं किया है।' : 'Aapne abhi tak koi order nahi kiya hai.'}</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = myOrders.map(o => {
+                const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+                const curStatus = o.status || 'Pending';
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 whitespace-nowrap"><div class="font-mono font-bold text-indigo-700 text-xs">${o.orderCode}</div><div class="text-[11px] text-slate-500">${o.date}</div></td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold whitespace-nowrap">${o.serviceName}</div>
+                            <div class="text-[11px] text-slate-500 whitespace-nowrap">${currentLang === 'hi' ? 'आवेदक' : 'Applicant'}: ${o.applicantName}</div>
+                            ${o.adminRemark ? `<div class="mt-1 text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 max-w-[240px] break-words"><i class="fa-solid fa-comment-dots text-amber-600 mr-1"></i><strong>${t('adminMsgLbl')}</strong> ${o.adminRemark}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadgeClass(curStatus)}">${curStatus}</span></td>
+                        <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">${formatINR(o.totalAmount)}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-emerald-600 whitespace-nowrap">${formatINR(o.paidAmount)}</td>
+                        <td class="py-3 px-4 text-right font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'} whitespace-nowrap">${formatINR(due)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <div class="flex items-center justify-center gap-1.5">
+                                ${o.documentUrl ? `<a href="${o.documentUrl}" target="_blank" title="View Document" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs"><i class="fa-solid fa-image"></i></a>` : ''}
+                                ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" download title="Download Ready Certificate" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-file-arrow-down"></i> ${t('btnDownload')}</a>` : ''}
+                                ${due > 0 ? `<button onclick="openUpiModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">${t('btnPay')}</button>` : ''}
+                                <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">${t('btnReceipt')}</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openUpiModal(id) {
+            const o = myOrders.find(x => x.id === id);
+            if (!o) return;
+            activeUpiOrder = o;
+            const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+            const upiUrl = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${due}&cu=INR&tn=${encodeURIComponent('Order ' + o.orderCode)}`;
+            const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
+
+            document.getElementById('upi-order-code').textContent = `${o.orderCode} - ${o.serviceName}`;
+            document.getElementById('upi-amount-display').textContent = formatINR(due);
+            document.getElementById('upi-qr-img').src = qrApiUrl;
+            document.getElementById('upi-id-text').textContent = `UPI ID: ${SHOP_UPI_ID}`;
+            document.getElementById('upi-pay-link').href = upiUrl;
+            document.getElementById('upi-utr-input').value = o.utrNumber || '';
+            document.getElementById('upi-modal').classList.remove('hidden');
+        }
+
+        function openUpiModalFromReceipt() {
+            if (!activeReceiptOrder) return;
+            openUpiModal(activeReceiptOrder.id);
+        }
+
+        function submitUTR(e) {
+            e.preventDefault();
+            if (!activeUpiOrder) return;
+            const utr = document.getElementById('upi-utr-input').value.trim();
+            db.collection('orders').doc(activeUpiOrder.id).update({
+                utrNumber: utr,
+                paymentMode: 'UPI (Verification Pending)'
+            }).then(() => {
+                document.getElementById('upi-modal').classList.add('hidden');
+                showToast('UTR Number submit ho gaya! Admin verify karke update kar denge.', 'success');
+            }).catch((err) => {
+                showToast('Error: ' + err.code, 'error');
+            });
+        }
+
+        function openReceipt(id) {
+            const o = myOrders.find(x => x.id === id);
+            if (!o) return;
+            activeReceiptOrder = o;
+            const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+            document.getElementById('rec-no').textContent = `No: ${o.orderCode}`;
+            document.getElementById('rec-date').textContent = `Date: ${o.date}`;
+            document.getElementById('rec-cust-name').textContent = o.customerName;
+            document.getElementById('rec-cust-mobile').textContent = `+91 ${o.customerMobile}`;
+            document.getElementById('rec-status').textContent = o.status;
+            document.getElementById('rec-mode').textContent = `Mode: ${o.paymentMode || 'Pending'}`;
+            document.getElementById('rec-service-name').textContent = o.serviceName;
+            document.getElementById('rec-total').textContent = formatINR(o.totalAmount);
+            document.getElementById('rec-paid').textContent = formatINR(o.paidAmount);
+            document.getElementById('rec-due').textContent = formatINR(due);
+
+            const utrRow = document.getElementById('rec-utr-row');
+            if (o.utrNumber) {
+                document.getElementById('rec-utr').textContent = o.utrNumber;
+                utrRow.classList.remove('hidden');
+            } else {
+                utrRow.classList.add('hidden');
+            }
+
+            const payBtn = document.getElementById('rec-pay-upi-btn');
+            if (due > 0) {
+                payBtn.classList.remove('hidden');
+            } else {
+                payBtn.classList.add('hidden');
+            }
+
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function downloadReceiptPDF() {
+            if (!activeReceiptOrder) return;
+            const element = document.getElementById('printable-receipt-area');
+            const fileName = `TZD_Receipt_${activeReceiptOrder.orderCode}.pdf`;
+            const opt = {
+                margin: 8,
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            showToast('PDF taiyar ho rahi hai...', 'info');
+            html2pdf().set(opt).from(element).save()
+                .then(() => showToast('PDF download ho gayi!', 'success'))
+                .catch(() => showToast('PDF banane me dikkat aayi.', 'error'));
+        }
+
+        async function shareReceiptWhatsApp() {
+            if (!activeReceiptOrder) return;
+            const o = activeReceiptOrder;
+            const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+            const textMsg = `*TZD Jan Sewa Kendra - Payment Receipt*\n` +
+                `Order No: ${o.orderCode}\nDate: ${o.date}\nCustomer: ${o.customerName} (+91 ${o.customerMobile})\n` +
+                `Service: ${o.serviceName}\nStatus: ${o.status}\nPayment Mode: ${o.paymentMode || 'Pending'}\n` +
+                `Total Bill: ₹${o.totalAmount}\nPaid Amount: ₹${o.paidAmount}\nPending Due: ₹${due}\nDhanyawad!`;
+
+            if (navigator.canShare) {
+                try {
+                    const element = document.getElementById('printable-receipt-area');
+                    const pdfBlob = await html2pdf().set({
+                        margin: 8, image: { type: 'jpeg', quality: 0.98 },
+                        html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                    }).from(element).outputPdf('blob');
+                    const pdfFile = new File([pdfBlob], `TZD_Receipt_${o.orderCode}.pdf`, { type: 'application/pdf' });
+                    if (navigator.canShare({ files: [pdfFile] })) {
+                        await navigator.share({ title: `TZD Receipt ${o.orderCode}`, text: textMsg, files: [pdfFile] });
+                        return;
+                    }
+                } catch (err) {}
+            }
+            window.open(`https://wa.me/?text=${encodeURIComponent(textMsg)}`, '_blank');
+        }
+
+        // Apply saved language on load
+        applyLanguage();
+    </script>
+</body>
+</html>

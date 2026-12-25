@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | TZD Jan Sewa Kendra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Firebase Compat CDN (Works directly in HopWeb) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        /* Colorful Animated Developer Footer */
+        .dev-gradient-text {
+            background: linear-gradient(90deg, #ff4e50, #f9d423, #00f260, #0575e6, #e100ff, #ff4e50);
+            background-size: 300% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: devColorFlow 4s linear infinite;
+        }
+        @keyframes devColorFlow {
+            0% { background-position: 0% center; }
+            100% { background-position: 300% center; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4"></div>
+
+    <!-- Admin Login Screen -->
+    <div id="admin-login-view" class="flex-1 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+            <div class="bg-indigo-950 px-6 py-6 text-white text-center">
+                <i class="fa-solid fa-shield-halved text-3xl text-emerald-400 mb-2"></i>
+                <h1 class="text-xl font-bold">TZD Admin Login</h1>
+                <p class="text-xs text-indigo-200 mt-1">Only Authorized Admin Can Access</p>
+            </div>
+            <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Admin Email</label>
+                    <input type="email" id="admin-email" required placeholder="admin@tzd.com" autocomplete="off" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                    <div class="relative">
+                        <input type="password" id="admin-password" required placeholder="Enter admin password" class="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button type="button" onclick="toggleAdminPass()" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-indigo-600">
+                            <i id="pass-eye-icon" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" id="admin-login-btn" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-semibold py-2.5 rounded-xl transition shadow-md">
+                    <i class="fa-solid fa-lock-open mr-1"></i> Login to Admin Panel
+                </button>
+                <a href="index.html" class="block text-center text-xs text-slate-500 hover:text-indigo-700 mt-2">← Back to Customer Portal</a>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col">
+        <header class="bg-indigo-950 text-white shadow-lg sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-shield-halved text-emerald-400 text-xl"></i>
+                    <div>
+                        <h1 class="text-lg font-extrabold leading-tight">TZD Admin Panel</h1>
+                        <p class="text-[11px] text-indigo-200">Live Firebase Control</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Customer Portal</a>
+                    <button onclick="handleAdminLogout()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+            <!-- Stats -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500 font-semibold">Total Orders</p><p id="stat-total-orders" class="text-2xl font-extrabold mt-1">0</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500 font-semibold">Total Revenue</p><p id="stat-total-revenue" class="text-2xl font-extrabold mt-1">₹0</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500 font-semibold">Total Paid</p><p id="stat-total-paid" class="text-2xl font-extrabold text-emerald-600 mt-1">₹0</p></div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500 font-semibold">Total Pending Due</p><p id="stat-total-pending" class="text-2xl font-extrabold text-amber-600 mt-1">₹0</p></div>
+            </div>
+
+            <!-- Shop Open/Closed Notice Banner Control -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                            <i class="fa-solid fa-bullhorn text-amber-500"></i> Shop Open / Closed Notice Banner
+                        </h3>
+                        <p class="text-[11px] text-slate-500">Customer Portal ke upar live notice dikhane ya chhupane ke liye</p>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                        <input type="checkbox" id="notice-enabled" class="w-4 h-4 accent-emerald-600">
+                        <span class="text-xs font-bold text-slate-700">Notice ON</span>
+                    </label>
+                </div>
+                <form onsubmit="saveShopNotice(event)" class="flex flex-col sm:flex-row gap-2.5">
+                    <select id="notice-type" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500 sm:w-44">
+                        <option value="closed">Closed / Alert (Red)</option>
+                        <option value="info">Timing / Info (Amber)</option>
+                        <option value="open">Open / Special (Green)</option>
+                    </select>
+                    <input type="text" id="notice-message" placeholder="e.g. Aaj Kendra shaam 4 baje khulega" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit" id="notice-save-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold whitespace-nowrap transition">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Save Notice
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex flex-wrap justify-between items-center gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex gap-2">
+                    <button id="subtab-orders" onclick="switchTab('orders')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white">Orders & Billing</button>
+                    <button id="subtab-rates" onclick="switchTab('rates')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Rate Chart Manager</button>
+                </div>
+                <button onclick="exportCSV()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV</button>
+            </div>
+
+            <!-- Orders View -->
+            <div id="view-orders" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-wrap gap-2 justify-between items-center bg-slate-50">
+                    <h3 class="font-bold text-slate-900">All Customer Orders</h3>
+                    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                        <select id="admin-status-filter" onchange="renderOrders()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none bg-white font-medium">
+                            <option value="All">All Status</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Processing">Processing</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                        <input type="text" id="admin-search" oninput="renderOrders()" placeholder="Search name, mobile, ID..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none bg-white flex-1 sm:w-60">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                                <th class="py-3 px-4">Order ID / Date</th>
+                                <th class="py-3 px-4">Customer</th>
+                                <th class="py-3 px-4">Service / Remark</th>
+                                <th class="py-3 px-4">Status (Quick Change)</th>
+                                <th class="py-3 px-4">Mode / UTR</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                                <th class="py-3 px-4 text-right">Paid</th>
+                                <th class="py-3 px-4 text-right">Due</th>
+                                <th class="py-3 px-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-orders-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Rate Chart View -->
+            <div id="view-rates" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-fit">
+                    <h3 id="rate-form-title" class="font-bold text-slate-900 mb-4">Add New Service</h3>
+                    <form id="rate-form" onsubmit="saveService(event)" class="space-y-3">
+                        <input type="hidden" id="srv-id">
+                        <input type="text" id="srv-name" required placeholder="Service Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        <select id="srv-cat" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                            <option value="Certificates">Certificates</option>
+                            <option value="Identity & Docs">Identity & Docs</option>
+                            <option value="PF & Banking">PF & Banking</option>
+                            <option value="Job Forms">Job Forms</option>
+                            <option value="Other Services">Other Services</option>
+                        </select>
+                        <input type="number" id="srv-price" required min="0" placeholder="Price (₹)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        <textarea id="srv-desc" rows="2" placeholder="Documents needed..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                        <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold">Save Service</button>
+                    </form>
+                </div>
+                <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                                <th class="py-3 px-4">Service</th>
+                                <th class="py-3 px-4">Category</th>
+                                <th class="py-3 px-4 text-right">Price</th>
+                                <th class="py-3 px-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-rates-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Edit Billing, Remark & Ready Certificate Modal -->
+    <div id="billing-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="bg-slate-900 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold">Update Order, Remark & Certificate</h3>
+                <button onclick="document.getElementById('billing-modal').classList.add('hidden')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="billing-form" onsubmit="saveBill(event)" class="p-6 space-y-4">
+                <input type="hidden" id="bill-id">
+                <div id="bill-utr-box" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs">
+                    <span class="text-sky-700 font-semibold">Customer Submitted UTR:</span>
+                    <span id="bill-utr-text" class="font-mono font-bold text-slate-800 ml-1"></span>
+                </div>
+                <select id="bill-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <option value="Pending">Pending</option>
+                    <option value="Processing">Processing</option>
+                    <option value="Completed">Completed</option>
+                </select>
+                <select id="bill-mode" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <option value="Pending">Payment Mode: Pending</option>
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Net Banking">Net Banking</option>
+                </select>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Total Bill (₹)</label>
+                        <input type="number" id="bill-total" min="0" required placeholder="Total Bill (₹)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Paid Amount (₹)</label>
+                        <input type="number" id="bill-paid" min="0" required placeholder="Paid Amount (₹)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                </div>
+
+                <!-- Admin Remark / Message Box -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                    <label class="block text-xs font-bold text-amber-900">
+                        <i class="fa-solid fa-comment-dots mr-1"></i> Admin Remark / Message for Customer
+                    </label>
+                    <textarea id="bill-remark" rows="2" placeholder="e.g. Aadhar ki back photo dobara bhejein, ya photo blur hai..." class="w-full px-3 py-2 rounded-lg border border-amber-300 text-xs outline-none focus:ring-2 focus:ring-amber-400 bg-white"></textarea>
+                    <p class="text-[10px] text-amber-700">Yeh message customer ko apne order ke niche turant dikhega.</p>
+                </div>
+                
+                <!-- Ready Certificate Upload -->
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
+                    <label class="block text-xs font-bold text-emerald-900">
+                        <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Ready Certificate (PDF / JPG / PNG)
+                    </label>
+                    <input type="file" id="bill-cert-file" accept="image/*,.pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+                    <div id="bill-current-cert" class="hidden flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200">
+                        <span class="text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Certificate uploaded</span>
+                        <a id="bill-current-cert-link" href="#" target="_blank" class="text-indigo-600 font-bold hover:underline">View</a>
+                    </div>
+                    <p id="bill-cert-status" class="text-[11px] text-slate-500">Nayi file select karein to upload hokar save ho jayegi.</p>
+                </div>
+
+                <button type="submit" id="bill-save-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-sm">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Order Confirmation Modal -->
+    <div id="delete-order-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+            <div class="bg-rose-600 px-6 py-4 text-white text-center">
+                <i class="fa-solid fa-triangle-exclamation text-3xl text-rose-100 mb-2"></i>
+                <h3 class="text-lg font-bold">Delete Order?</h3>
+            </div>
+            <div class="p-6 text-center space-y-4">
+                <p class="text-sm text-slate-600">
+                    Kya aap order <strong id="del-order-label" class="text-slate-900"></strong> ko hamesha ke liye delete karna chahte hain? Yeh customer ke record se bhi hat jayega.
+                </p>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeDeleteOrderModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Cancel</button>
+                    <button type="button" onclick="confirmDeleteOrder()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">Yes, Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Animated Footer -->
+    <footer class="mt-auto bg-slate-900 text-slate-300 py-4 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-xs sm:text-sm font-medium">
+                © 2026 TZD Jan Sewa Kendra &nbsp;|&nbsp;
+                <span class="dev-gradient-text font-extrabold tracking-wide text-sm sm:text-base">
+                    Developed By : Rahul Dubey
+                </span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // ====== CLOUDINARY CONFIG ======
+        const CLOUDINARY_CLOUD_NAME = "i0fsebjx";
+        const CLOUDINARY_UPLOAD_PRESET = "tzd_docs";
+        // ===============================
+
+        // Exact Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyDARLMGxusVHrhjFdMnMZRey951ewGAkzM",
+            authDomain: "tzd-jan-sewa-kendra.firebaseapp.com",
+            projectId: "tzd-jan-sewa-kendra",
+            storageBucket: "tzd-jan-sewa-kendra.firebasestorage.app",
+            messagingSenderId: "592519976985",
+            appId: "1:592519976985:web:7e68442e46ef77170bf288",
+            measurementId: "G-B6Y5WRNHY0"
+        };
+
+        const ADMIN_EMAIL = "admin@tzd.com";
+
+        // Named App for Admin (Customer se alag session ke liye)
+        const adminApp = firebase.initializeApp(firebaseConfig, 'adminApp');
+        const auth = adminApp.auth();
+        const db = adminApp.firestore();
+
+        const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium break-words ${type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 4000);
+        }
+
+        async function uploadToCloudinary(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            if (!res.ok) throw new Error('File upload fail ho gaya');
+            const data = await res.json();
+            return data.secure_url;
+        }
+
+        function toggleAdminPass() {
+            const input = document.getElementById('admin-password');
+            const icon = document.getElementById('pass-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        let allOrders = [];
+        let allServices = [];
+        let pendingDeleteOrderId = null;
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('admin-email').value.trim();
+            const pass = document.getElementById('admin-password').value;
+            if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+                return showToast('Aap authorized admin nahi hain! Email: ' + ADMIN_EMAIL, 'error');
+            }
+            const btn = document.getElementById('admin-login-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Logging in...';
+
+            auth.signInWithEmailAndPassword(email, pass)
+                .then(() => {
+                    showToast('Admin Login Successful!');
+                })
+                .catch((err) => {
+                    showToast('Error: ' + err.code + ' - ' + err.message, 'error');
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-lock-open mr-1"></i> Login to Admin Panel';
+                });
+        }
+
+        function handleAdminLogout() {
+            auth.signOut();
+        }
+
+        auth.onAuthStateChanged((user) => {
+            if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+                document.getElementById('admin-login-view').classList.add('hidden');
+                document.getElementById('admin-dashboard-view').classList.remove('hidden');
+                listenOrders();
+                listenServices();
+                listenShopNotice();
+            } else {
+                document.getElementById('admin-login-view').classList.remove('hidden');
+                document.getElementById('admin-dashboard-view').classList.add('hidden');
+            }
+        });
+
+        // ====== SHOP OPEN/CLOSED NOTICE CONTROL ======
+        function listenShopNotice() {
+            db.collection('settings').doc('shopNotice').onSnapshot((doc) => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    document.getElementById('notice-enabled').checked = !!data.enabled;
+                    document.getElementById('notice-type').value = data.type || 'info';
+                    document.getElementById('notice-message').value = data.message || '';
+                }
+            });
+        }
+
+        function saveShopNotice(e) {
+            e.preventDefault();
+            const enabled = document.getElementById('notice-enabled').checked;
+            const type = document.getElementById('notice-type').value;
+            const message = document.getElementById('notice-message').value.trim();
+
+            if (enabled && !message) {
+                return showToast('Notice ON karne se pehle message likhein!', 'error');
+            }
+
+            const btn = document.getElementById('notice-save-btn');
+            btn.disabled = true;
+
+            db.collection('settings').doc('shopNotice').set({
+                enabled,
+                type,
+                message,
+                updatedAt: Date.now()
+            }).then(() => {
+                showToast(enabled ? 'Notice Banner live ho gaya!' : 'Notice Banner band kar diya gaya!');
+            }).catch((err) => {
+                showToast('Notice save error: ' + err.code, 'error');
+            }).finally(() => {
+                btn.disabled = false;
+            });
+        }
+        // =============================================
+
+        function switchTab(tab) {
+            const vOrders = document.getElementById('view-orders');
+            const vRates = document.getElementById('view-rates');
+            const bOrders = document.getElementById('subtab-orders');
+            const bRates = document.getElementById('subtab-rates');
+            if (tab === 'orders') {
+                vOrders.classList.remove('hidden'); vRates.classList.add('hidden');
+                bOrders.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white';
+                bRates.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100';
+            } else {
+                vRates.classList.remove('hidden'); vOrders.classList.add('hidden');
+                bRates.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white';
+                bOrders.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100';
+            }
+        }
+
+        function quickUpdateStatus(orderId, newStatus) {
+            db.collection('orders').doc(orderId).update({
+                status: newStatus
+            }).then(() => {
+                showToast(`Status updated to ${newStatus}!`);
+            }).catch((err) => {
+                showToast('Error updating status: ' + err.code, 'error');
+            });
+        }
+
+        function openDeleteOrderModal(orderId) {
+            const o = allOrders.find(x => x.id === orderId);
+            if (!o) return;
+            pendingDeleteOrderId = orderId;
+            document.getElementById('del-order-label').textContent = `${o.orderCode} (${o.serviceName})`;
+            document.getElementById('delete-order-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteOrderModal() {
+            pendingDeleteOrderId = null;
+            document.getElementById('delete-order-modal').classList.add('hidden');
+        }
+
+        function confirmDeleteOrder() {
+            if (!pendingDeleteOrderId) return;
+            db.collection('orders').doc(pendingDeleteOrderId).delete()
+                .then(() => {
+                    closeDeleteOrderModal();
+                    showToast('Order deleted! Customer record se bhi hat gaya.');
+                })
+                .catch((err) => {
+                    showToast('Delete error: ' + err.code, 'error');
+                });
+        }
+
+        function getStatusSelectClass(status) {
+            if (status === 'Completed') return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+            if (status === 'Processing') return 'bg-blue-100 text-blue-800 border-blue-300';
+            return 'bg-amber-100 text-amber-800 border-amber-300';
+        }
+
+        function listenOrders() {
+            db.collection('orders').onSnapshot((snap) => {
+                allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                const rev = allOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+                const paid = allOrders.reduce((s, o) => s + Number(o.paidAmount || 0), 0);
+                document.getElementById('stat-total-orders').textContent = allOrders.length;
+                document.getElementById('stat-total-revenue').textContent = formatINR(rev);
+                document.getElementById('stat-total-paid').textContent = formatINR(paid);
+                document.getElementById('stat-total-pending').textContent = formatINR(Math.max(0, rev - paid));
+                renderOrders();
+            }, (err) => {
+                showToast('Orders error: ' + err.code, 'error');
+            });
+        }
+
+        function renderOrders() {
+            const q = (document.getElementById('admin-search').value || '').toLowerCase();
+            const statusFilter = document.getElementById('admin-status-filter').value;
+            const tbody = document.getElementById('admin-orders-tbody');
+
+            const filtered = allOrders.filter(o => {
+                const matchText = (o.orderCode || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerMobile || '').includes(q);
+                const matchStatus = statusFilter === 'All' || (o.status || 'Pending') === statusFilter;
+                return matchText && matchStatus;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 text-sm">Koi order nahi mila.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(o => {
+                const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+                const curStatus = o.status || 'Pending';
+                const remarkText = o.adminRemark ? ` Note: ${o.adminRemark}` : '';
+                const certText = o.readyCertUrl ? ` Ready Certificate: ${o.readyCertUrl}` : '';
+                const wa = encodeURIComponent(`Namaste ${o.customerName} ji, TZD Jan Sewa Kendra order (${o.orderCode}): Status: ${curStatus}, Total: ₹${o.totalAmount}, Paid: ₹${o.paidAmount}, Due: ₹${due}.${remarkText}${certText}`);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 whitespace-nowrap"><div class="font-mono font-bold text-indigo-700 text-xs">${o.orderCode}</div><div class="text-[11px] text-slate-500">${o.date}</div></td>
+                        <td class="py-3 px-4 whitespace-nowrap"><div class="font-semibold">${o.customerName}</div><div class="text-[11px] text-slate-500">+91 ${o.customerMobile}</div></td>
+                        <td class="py-3 px-4">
+                            <div class="whitespace-nowrap font-medium">${o.serviceName}</div>
+                            ${o.adminRemark ? `<div class="mt-1 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 max-w-[200px] break-words"><i class="fa-solid fa-comment-dots mr-1"></i>${o.adminRemark}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <select onchange="quickUpdateStatus('${o.id}', this.value)" class="px-2.5 py-1 rounded-full text-xs font-bold border outline-none cursor-pointer ${getStatusSelectClass(curStatus)}">
+                                <option value="Pending" ${curStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+                                <option value="Processing" ${curStatus === 'Processing' ? 'selected' : ''}>Processing</option>
+                                <option value="Completed" ${curStatus === 'Completed' ? 'selected' : ''}>Completed</option>
+                            </select>
+                        </td>
+                        <td class="py-3 px-4 text-xs whitespace-nowrap">
+                            <div>${o.paymentMode || 'Pending'}</div>
+                            ${o.utrNumber ? `<div class="text-[10px] font-mono text-sky-700 mt-0.5">UTR: ${o.utrNumber}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">${formatINR(o.totalAmount)}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-emerald-600 whitespace-nowrap">${formatINR(o.paidAmount)}</td>
+                        <td class="py-3 px-4 text-right font-bold text-amber-600 whitespace-nowrap">${formatINR(due)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <div class="flex items-center justify-center gap-1">
+                                ${o.documentUrl ? `<a href="${o.documentUrl}" target="_blank" title="Customer Document" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs"><i class="fa-solid fa-image"></i></a>` : ''}
+                                ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" title="Ready Certificate Uploaded" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs"><i class="fa-solid fa-file-arrow-down"></i></a>` : ''}
+                                <button onclick="editBill('${o.id}')" title="Edit Bill, Remark & Certificate" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs"><i class="fa-solid fa-pen"></i></button>
+                                <a href="https://wa.me/91${o.customerMobile}?text=${wa}" target="_blank" title="Send WhatsApp" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs"><i class="fa-brands fa-whatsapp"></i></a>
+                                <button onclick="openDeleteOrderModal('${o.id}')" title="Delete Order" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function editBill(id) {
+            const o = allOrders.find(x => x.id === id);
+            if (!o) return;
+            document.getElementById('bill-id').value = o.id;
+            document.getElementById('bill-status').value = o.status || 'Pending';
+            document.getElementById('bill-mode').value = o.paymentMode || 'Pending';
+            document.getElementById('bill-total').value = o.totalAmount;
+            document.getElementById('bill-paid').value = o.paidAmount;
+            document.getElementById('bill-remark').value = o.adminRemark || '';
+            document.getElementById('bill-cert-file').value = '';
+            document.getElementById('bill-cert-status').textContent = 'Nayi file select karein to upload hokar save ho jayegi.';
+
+            const utrBox = document.getElementById('bill-utr-box');
+            if (o.utrNumber) {
+                document.getElementById('bill-utr-text').textContent = o.utrNumber;
+                utrBox.classList.remove('hidden');
+            } else {
+                utrBox.classList.add('hidden');
+            }
+
+            const curCertBox = document.getElementById('bill-current-cert');
+            if (o.readyCertUrl) {
+                document.getElementById('bill-current-cert-link').href = o.readyCertUrl;
+                curCertBox.classList.remove('hidden');
+            } else {
+                curCertBox.classList.add('hidden');
+            }
+
+            document.getElementById('billing-modal').classList.remove('hidden');
+        }
+
+        async function saveBill(e) {
+            e.preventDefault();
+            const id = document.getElementById('bill-id').value;
+            const fileInput = document.getElementById('bill-cert-file');
+            const certStatus = document.getElementById('bill-cert-status');
+            const saveBtn = document.getElementById('bill-save-btn');
+
+            const updateData = {
+                status: document.getElementById('bill-status').value,
+                paymentMode: document.getElementById('bill-mode').value,
+                totalAmount: Number(document.getElementById('bill-total').value),
+                paidAmount: Number(document.getElementById('bill-paid').value),
+                adminRemark: document.getElementById('bill-remark').value.trim()
+            };
+
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Saving...';
+
+            try {
+                if (fileInput.files.length > 0) {
+                    certStatus.textContent = 'Ready certificate upload ho raha hai...';
+                    const certUrl = await uploadToCloudinary(fileInput.files[0]);
+                    updateData.readyCertUrl = certUrl;
+                }
+
+                await db.collection('orders').doc(id).update(updateData);
+                document.getElementById('billing-modal').classList.add('hidden');
+                showToast('Order, Remark & Certificate Updated!');
+            } catch (err) {
+                certStatus.textContent = 'Upload fail hua, dubara try karein.';
+                showToast('Error: ' + err.message, 'error');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save Changes';
+            }
+        }
+
+        function listenServices() {
+            db.collection('services').onSnapshot((snap) => {
+                allServices = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                document.getElementById('admin-rates-tbody').innerHTML = allServices.map(s => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4"><div class="font-bold">${s.name}</div><div class="text-[11px] text-slate-500">${s.desc || ''}</div></td>
+                        <td class="py-3 px-4 text-xs">${s.category}</td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-700">${formatINR(s.price)}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="editSrv('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 text-xs mr-1"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="delSrv('${s.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            }, (err) => {
+                showToast('Services error: ' + err.code, 'error');
+            });
+        }
+
+        function saveService(e) {
+            e.preventDefault();
+            const id = document.getElementById('srv-id').value;
+            const data = {
+                name: document.getElementById('srv-name').value.trim(),
+                category: document.getElementById('srv-cat').value,
+                price: Number(document.getElementById('srv-price').value),
+                desc: document.getElementById('srv-desc').value.trim()
+            };
+            if (id) {
+                db.collection('services').doc(id).update(data).then(() => showToast('Service updated!'));
+            } else {
+                db.collection('services').add(data).then(() => showToast('Service added!'));
+            }
+            document.getElementById('rate-form').reset();
+            document.getElementById('srv-id').value = '';
+        }
+
+        function editSrv(id) {
+            const s = allServices.find(x => x.id === id);
+            if (!s) return;
+            document.getElementById('srv-id').value = s.id;
+            document.getElementById('srv-name').value = s.name;
+            document.getElementById('srv-cat').value = s.category;
+            document.getElementById('srv-price').value = s.price;
+            document.getElementById('srv-desc').value = s.desc || '';
+        }
+
+        function delSrv(id) {
+            db.collection('services').doc(id).delete().then(() => showToast('Service deleted!'));
+        }
+
+        function exportCSV() {
+            const headers = ['Order ID', 'Date', 'Customer', 'Mobile', 'Service', 'Status', 'Mode', 'UTR', 'Total', 'Paid', 'Due', 'Admin Remark'];
+            const rows = allOrders.map(o => [o.orderCode, o.date, `"${o.customerName}"`, o.customerMobile, `"${o.serviceName}"`, o.status, o.paymentMode || 'Pending', o.utrNumber || '', o.totalAmount, o.paidAmount, Math.max(0, o.totalAmount - o.paidAmount), `"${o.adminRemark || ''}"`].join(','));
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `TZD_Orders_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+    </script>
+</body>
+</html>
