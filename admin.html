@@ -204,6 +204,10 @@
             </div>
             <form id="billing-form" onsubmit="saveBill(event)" class="p-6 space-y-4">
                 <input type="hidden" id="bill-id">
+                <div id="bill-docs-box" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
+                    <span class="block text-xs font-bold text-sky-900"><i class="fa-solid fa-images mr-1"></i>Customer Uploaded Documents:</span>
+                    <div id="bill-docs-list" class="flex flex-wrap gap-1.5"></div>
+                </div>
                 <div id="bill-utr-box" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs">
                     <span class="text-sky-700 font-semibold">Customer Submitted UTR:</span>
                     <span id="bill-utr-text" class="font-mono font-bold text-slate-800 ml-1"></span>
@@ -235,7 +239,7 @@
                     <label class="block text-xs font-bold text-amber-900">
                         <i class="fa-solid fa-comment-dots mr-1"></i> Admin Remark / Message for Customer
                     </label>
-                    <textarea id="bill-remark" rows="2" placeholder="e.g. Aadhar ki back photo dobara bhejein, ya photo blur hai..." class="w-full px-3 py-2 rounded-lg border border-amber-300 text-xs outline-none focus:ring-2 focus:ring-amber-400 bg-white"></textarea>
+                    <textarea id="bill-remark" rows="2" placeholder="e.g. Document ki back photo dobara bhejein, ya image blur hai..." class="w-full px-3 py-2 rounded-lg border border-amber-300 text-xs outline-none focus:ring-2 focus:ring-amber-400 bg-white"></textarea>
                     <p class="text-[10px] text-amber-700">Yeh message customer ko apne order ke niche turant dikhega.</p>
                 </div>
                 
@@ -348,6 +352,12 @@
                 icon.classList.remove('fa-eye-slash');
                 icon.classList.add('fa-eye');
             }
+        }
+
+        function getOrderDocs(o) {
+            if (Array.isArray(o.documentUrls) && o.documentUrls.length > 0) return o.documentUrls;
+            if (o.documentUrl) return [o.documentUrl];
+            return [];
         }
 
         let allOrders = [];
@@ -526,6 +536,8 @@
             tbody.innerHTML = filtered.map(o => {
                 const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
                 const curStatus = o.status || 'Pending';
+                const docs = getOrderDocs(o);
+                const docsHtml = docs.map((url, idx) => `<a href="${url}" target="_blank" title="Customer Document ${idx + 1}" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-0.5"><i class="fa-solid fa-image"></i>${docs.length > 1 ? idx + 1 : ''}</a>`).join('');
                 const remarkText = o.adminRemark ? ` Note: ${o.adminRemark}` : '';
                 const certText = o.readyCertUrl ? ` Ready Certificate: ${o.readyCertUrl}` : '';
                 const wa = encodeURIComponent(`Namaste ${o.customerName} ji, TZD Jan Sewa Kendra order (${o.orderCode}): Status: ${curStatus}, Total: ₹${o.totalAmount}, Paid: ₹${o.paidAmount}, Due: ₹${due}.${remarkText}${certText}`);
@@ -553,7 +565,7 @@
                         <td class="py-3 px-4 text-right font-bold text-amber-600 whitespace-nowrap">${formatINR(due)}</td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1">
-                                ${o.documentUrl ? `<a href="${o.documentUrl}" target="_blank" title="Customer Document" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs"><i class="fa-solid fa-image"></i></a>` : ''}
+                                ${docsHtml}
                                 ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" title="Ready Certificate Uploaded" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs"><i class="fa-solid fa-file-arrow-down"></i></a>` : ''}
                                 <button onclick="editBill('${o.id}')" title="Edit Bill, Remark & Certificate" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs"><i class="fa-solid fa-pen"></i></button>
                                 <a href="https://wa.me/91${o.customerMobile}?text=${wa}" target="_blank" title="Send WhatsApp" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs"><i class="fa-brands fa-whatsapp"></i></a>
@@ -576,6 +588,17 @@
             document.getElementById('bill-remark').value = o.adminRemark || '';
             document.getElementById('bill-cert-file').value = '';
             document.getElementById('bill-cert-status').textContent = 'Nayi file select karein to upload hokar save ho jayegi.';
+
+            const docs = getOrderDocs(o);
+            const docsBox = document.getElementById('bill-docs-box');
+            const docsList = document.getElementById('bill-docs-list');
+            if (docs.length > 0) {
+                docsList.innerHTML = docs.map((url, idx) => `<a href="${url}" target="_blank" class="px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-sky-700 hover:bg-sky-100 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-image"></i> Doc ${idx + 1}</a>`).join('');
+                docsBox.classList.remove('hidden');
+            } else {
+                docsList.innerHTML = '';
+                docsBox.classList.add('hidden');
+            }
 
             const utrBox = document.getElementById('bill-utr-box');
             if (o.utrNumber) {
