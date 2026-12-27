@@ -513,6 +513,13 @@
         const db = customerApp.firestore();
         const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
+        // Helper for Multiple Ready Certificates
+        function getReadyCerts(o) {
+            if (Array.isArray(o.readyCertUrls) && o.readyCertUrls.length > 0) return o.readyCertUrls;
+            if (o.readyCertUrl) return [o.readyCertUrl];
+            return [];
+        }
+
         function showToast(msg, type = 'success') {
             const container = document.getElementById('toast-container');
             const color = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-indigo-600' : 'bg-emerald-600');
@@ -569,6 +576,10 @@
                 resultsDiv.innerHTML = orders.map(o => {
                     const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
                     const curStatus = o.status || 'Pending';
+                    const certs = getReadyCerts(o);
+                    const certsHtml = certs.length > 0
+                        ? `<div class="mt-2 flex flex-col gap-1.5">${certs.map((url, idx) => `<a href="${url}" target="_blank" download class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition"><i class="fa-solid fa-file-arrow-down"></i> ${t('btnDownloadCert')}${certs.length > 1 ? ' ' + (idx + 1) : ''}</a>`).join('')}</div>`
+                        : '';
                     return `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 fade-in">
                         <div class="flex items-center justify-between gap-2"><span class="font-mono font-bold text-indigo-700 text-xs">${o.orderCode}</span><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadgeClass(curStatus)}">${curStatus}</span></div>
                         <div class="text-xs"><p class="font-bold text-slate-800">${o.serviceName}</p><p class="text-slate-500 mt-0.5">${currentLang === 'hi' ? 'आवेदक' : 'Applicant'}: ${o.applicantName || o.customerName} • ${o.date}</p></div>
@@ -578,7 +589,7 @@
                             <div><span class="text-slate-500 block">${t('thPaid')}</span><span class="font-bold text-emerald-600">${formatINR(o.paidAmount)}</span></div>
                             <div><span class="text-slate-500 block">${t('thDue')}</span><span class="font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'}">${formatINR(due)}</span></div>
                         </div>
-                        ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" download class="mt-2 w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition"><i class="fa-solid fa-file-arrow-down"></i> ${t('btnDownloadCert')}</a>` : ''}
+                        ${certsHtml}
                     </div>`;
                 }).join('');
             }, (err) => {
@@ -722,7 +733,9 @@
                     notes: document.getElementById('order-notes').value.trim(),
                     documentUrl,
                     documentUrls,
-                    readyCertUrl: '', adminRemark: '',
+                    readyCertUrl: '',
+                    readyCertUrls: [],
+                    adminRemark: '',
                     status: 'Pending', totalAmount: Number(s.price), paidAmount: 0, paymentMode: 'Pending', utrNumber: '', createdAt: Date.now()
                 });
                 document.getElementById('order-modal').classList.add('hidden');
@@ -749,6 +762,8 @@
                 const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0)), curStatus = o.status || 'Pending';
                 const docs = Array.isArray(o.documentUrls) && o.documentUrls.length > 0 ? o.documentUrls : (o.documentUrl ? [o.documentUrl] : []);
                 const docsHtml = docs.map((url, idx) => `<a href="${url}" target="_blank" title="Document ${idx + 1}" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-0.5"><i class="fa-solid fa-image"></i>${docs.length > 1 ? idx + 1 : ''}</a>`).join('');
+                const certs = getReadyCerts(o);
+                const certsHtml = certs.map((url, idx) => `<a href="${url}" target="_blank" download title="${t('btnDownload')}${certs.length > 1 ? ' ' + (idx + 1) : ''}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-file-arrow-down"></i> ${certs.length > 1 ? (idx + 1) : t('btnDownload')}</a>`).join('');
                 return `<tr class="hover:bg-slate-50">
                     <td class="py-3 px-4 whitespace-nowrap"><div class="font-mono font-bold text-indigo-700 text-xs">${o.orderCode}</div><div class="text-[11px] text-slate-500">${o.date}</div></td>
                     <td class="py-3 px-4"><div class="font-semibold whitespace-nowrap">${o.serviceName}</div><div class="text-[11px] text-slate-500 whitespace-nowrap">${currentLang === 'hi' ? 'आवेदक' : 'Applicant'}: ${o.applicantName}</div>${o.adminRemark ? `<div class="mt-1 text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 max-w-[240px] break-words"><i class="fa-solid fa-comment-dots text-amber-600 mr-1"></i><strong>${t('adminMsgLbl')}</strong> ${o.adminRemark}</div>` : ''}</td>
@@ -758,7 +773,7 @@
                     <td class="py-3 px-4 text-right font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'} whitespace-nowrap">${formatINR(due)}</td>
                     <td class="py-3 px-4 text-center whitespace-nowrap"><div class="flex items-center justify-center gap-1.5">
                         ${docsHtml}
-                        ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" download class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-file-arrow-down"></i> ${t('btnDownload')}</a>` : ''}
+                        ${certsHtml}
                         ${due > 0 ? `<button onclick="openUpiModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">${t('btnPay')}</button>` : ''}
                         <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">${t('btnReceipt')}</button>
                     </div></td></tr>`;
