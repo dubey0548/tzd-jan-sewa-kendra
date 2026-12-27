@@ -243,17 +243,17 @@
                     <p class="text-[10px] text-amber-700">Yeh message customer ko apne order ke niche turant dikhega.</p>
                 </div>
                 
-                <!-- Ready Certificate Upload -->
+                <!-- Ready Certificate Upload (Multiple Images & PDFs) -->
                 <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
                     <label class="block text-xs font-bold text-emerald-900">
-                        <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Ready Certificate (PDF / JPG / PNG)
+                        <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Ready Certificates (Multiple PDF / JPG / PNG)
                     </label>
-                    <input type="file" id="bill-cert-file" accept="image/*,.pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
-                    <div id="bill-current-cert" class="hidden flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200">
-                        <span class="text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Certificate uploaded</span>
-                        <a id="bill-current-cert-link" href="#" target="_blank" class="text-indigo-600 font-bold hover:underline">View</a>
+                    <input type="file" id="bill-cert-file" accept="image/*,.pdf" multiple class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+                    <div id="bill-current-cert" class="hidden space-y-1.5 bg-white p-2.5 rounded-lg border border-emerald-200">
+                        <span class="block text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Uploaded Certificates:</span>
+                        <div id="bill-current-cert-list" class="flex flex-wrap gap-1.5"></div>
                     </div>
-                    <p id="bill-cert-status" class="text-[11px] text-slate-500">Nayi file select karein to upload hokar save ho jayegi.</p>
+                    <p id="bill-cert-status" class="text-[11px] text-slate-500">Ek ya multiple files select karein — purani files safe rahengi aur nayi jud jayengi.</p>
                 </div>
 
                 <button type="submit" id="bill-save-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-sm">Save Changes</button>
@@ -357,6 +357,13 @@
         function getOrderDocs(o) {
             if (Array.isArray(o.documentUrls) && o.documentUrls.length > 0) return o.documentUrls;
             if (o.documentUrl) return [o.documentUrl];
+            return [];
+        }
+
+        // Helper for Multiple Ready Certificates
+        function getReadyCerts(o) {
+            if (Array.isArray(o.readyCertUrls) && o.readyCertUrls.length > 0) return o.readyCertUrls;
+            if (o.readyCertUrl) return [o.readyCertUrl];
             return [];
         }
 
@@ -538,8 +545,12 @@
                 const curStatus = o.status || 'Pending';
                 const docs = getOrderDocs(o);
                 const docsHtml = docs.map((url, idx) => `<a href="${url}" target="_blank" title="Customer Document ${idx + 1}" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-0.5"><i class="fa-solid fa-image"></i>${docs.length > 1 ? idx + 1 : ''}</a>`).join('');
+
+                const certs = getReadyCerts(o);
+                const certsHtml = certs.map((url, idx) => `<a href="${url}" target="_blank" title="Ready Certificate ${idx + 1}" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-0.5"><i class="fa-solid fa-file-arrow-down"></i>${certs.length > 1 ? idx + 1 : ''}</a>`).join('');
+
                 const remarkText = o.adminRemark ? ` Note: ${o.adminRemark}` : '';
-                const certText = o.readyCertUrl ? ` Ready Certificate: ${o.readyCertUrl}` : '';
+                const certText = certs.length > 0 ? ` Ready Certificate(s): ${certs.join(' , ')}` : '';
                 const wa = encodeURIComponent(`Namaste ${o.customerName} ji, TZD Jan Sewa Kendra order (${o.orderCode}): Status: ${curStatus}, Total: ₹${o.totalAmount}, Paid: ₹${o.paidAmount}, Due: ₹${due}.${remarkText}${certText}`);
                 return `
                     <tr class="hover:bg-slate-50">
@@ -566,7 +577,7 @@
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1">
                                 ${docsHtml}
-                                ${o.readyCertUrl ? `<a href="${o.readyCertUrl}" target="_blank" title="Ready Certificate Uploaded" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs"><i class="fa-solid fa-file-arrow-down"></i></a>` : ''}
+                                ${certsHtml}
                                 <button onclick="editBill('${o.id}')" title="Edit Bill, Remark & Certificate" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs"><i class="fa-solid fa-pen"></i></button>
                                 <a href="https://wa.me/91${o.customerMobile}?text=${wa}" target="_blank" title="Send WhatsApp" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs"><i class="fa-brands fa-whatsapp"></i></a>
                                 <button onclick="openDeleteOrderModal('${o.id}')" title="Delete Order" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>
@@ -587,7 +598,7 @@
             document.getElementById('bill-paid').value = o.paidAmount;
             document.getElementById('bill-remark').value = o.adminRemark || '';
             document.getElementById('bill-cert-file').value = '';
-            document.getElementById('bill-cert-status').textContent = 'Nayi file select karein to upload hokar save ho jayegi.';
+            document.getElementById('bill-cert-status').textContent = 'Ek ya multiple files select karein — purani files safe rahengi aur nayi jud jayengi.';
 
             const docs = getOrderDocs(o);
             const docsBox = document.getElementById('bill-docs-box');
@@ -608,11 +619,15 @@
                 utrBox.classList.add('hidden');
             }
 
+            // Show all existing uploaded ready certificates
+            const certs = getReadyCerts(o);
             const curCertBox = document.getElementById('bill-current-cert');
-            if (o.readyCertUrl) {
-                document.getElementById('bill-current-cert-link').href = o.readyCertUrl;
+            const curCertList = document.getElementById('bill-current-cert-list');
+            if (certs.length > 0) {
+                curCertList.innerHTML = certs.map((url, idx) => `<a href="${url}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-file-arrow-down"></i> Cert ${idx + 1}</a>`).join('');
                 curCertBox.classList.remove('hidden');
             } else {
+                curCertList.innerHTML = '';
                 curCertBox.classList.add('hidden');
             }
 
@@ -625,6 +640,7 @@
             const fileInput = document.getElementById('bill-cert-file');
             const certStatus = document.getElementById('bill-cert-status');
             const saveBtn = document.getElementById('bill-save-btn');
+            const existingOrder = allOrders.find(x => x.id === id);
 
             const updateData = {
                 status: document.getElementById('bill-status').value,
@@ -639,14 +655,21 @@
 
             try {
                 if (fileInput.files.length > 0) {
-                    certStatus.textContent = 'Ready certificate upload ho raha hai...';
-                    const certUrl = await uploadToCloudinary(fileInput.files[0]);
-                    updateData.readyCertUrl = certUrl;
+                    const existingCerts = existingOrder ? getReadyCerts(existingOrder) : [];
+                    const newUrls = [];
+                    for (let i = 0; i < fileInput.files.length; i++) {
+                        certStatus.textContent = `Uploading file ${i + 1} of ${fileInput.files.length}...`;
+                        const url = await uploadToCloudinary(fileInput.files[i]);
+                        newUrls.push(url);
+                    }
+                    const combinedCerts = [...existingCerts, ...newUrls];
+                    updateData.readyCertUrls = combinedCerts;
+                    updateData.readyCertUrl = combinedCerts[0] || ''; // Backward compatibility
                 }
 
                 await db.collection('orders').doc(id).update(updateData);
                 document.getElementById('billing-modal').classList.add('hidden');
-                showToast('Order, Remark & Certificate Updated!');
+                showToast('Order, Remark & Certificate(s) Updated!');
             } catch (err) {
                 certStatus.textContent = 'Upload fail hua, dubara try karein.';
                 showToast('Error: ' + err.message, 'error');
