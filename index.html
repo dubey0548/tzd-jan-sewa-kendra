@@ -467,7 +467,7 @@
                 waFloat: 'WhatsApp'
             },
             hi: {
-                toggleLabel: 'English', shopTitle: 'TZD जन सेवा केंद्र', shopAddress: 'बनरही, पोस्ट देईडीहा, गोरखपुर, यूपी', adminBtn: 'एडमिन लॉगिन',
+                toggleLabel: 'English', shopTitle: 'TZD जन सेवा केंद्र', shopAddress: 'बनराही, पोस्ट देईडीहा, गोरखपुर, यूपी', adminBtn: 'एडमिन लॉगिन',
                 trackHeading: 'ऑर्डर स्टेटस चेक करें (बिना लॉगिन)', trackSub: 'अपना ऑर्डर आईडी (TZD-123456) या 10 अंकों का मोबाइल नंबर डालें',
                 trackPlaceholder: 'जैसे TZD-123456 या 9876543210', trackBtn: 'खोजें', portalTitle: 'ग्राहक पोर्टल',
                 portalSub: 'अपने ईमेल आईडी से लॉगिन या नया खाता बनाएं', tabLogin: 'लॉगिन', tabRegister: 'नया खाता (साइन अप)',
@@ -490,7 +490,7 @@
                 recCustLbl: 'ग्राहक', recStatLbl: 'स्थिति व माध्यम', recSrvLbl: 'सेवा', recTotLbl: 'कुल बिल',
                 recPaidLbl: 'जमा राशि', recDueLbl: 'बाकी राशि', recClose: 'बंद करें', adminMsgLbl: 'एडमिन संदेश:',
                 footTitle: 'TZD जन सेवा केंद्र',
-                footAddr: 'ग्राम बनरही, पोस्ट देईडीहा, गोला बाजार, जिला गोरखपुर, उत्तर प्रदेश',
+                footAddr: 'ग्राम बनराही, पोस्ट देईडीहा, गोला बाजार, जिला गोरखपुर, उत्तर प्रदेश',
                 footHoursLbl: 'खुलने का समय',
                 footHours: 'सोमवार – रविवार: सुबह 9:00 – शाम 6:00 बजे',
                 footContactLbl: 'संपर्क करें',
@@ -573,6 +573,28 @@
         const SHOP_NAME = "TZD Jan Sewa Kendra";
         const CLOUDINARY_CLOUD_NAME = "i0fsebjx";
         const CLOUDINARY_UPLOAD_PRESET = "tzd_docs";
+
+        // ====== FREE TELEGRAM INSTANT NOTIFICATION ======
+        const TELEGRAM_BOT_TOKEN = "9046118090:AAHcUi-mAieOAD7i3HQle_ZvBLatf-Sxtm8";
+        const TELEGRAM_CHAT_ID = "1758050732";
+
+        async function sendAdminAlert(message) {
+            if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+            try {
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: TELEGRAM_CHAT_ID,
+                        text: message,
+                        parse_mode: 'HTML'
+                    })
+                });
+            } catch (e) {
+                console.log('Telegram alert failed:', e);
+            }
+        }
+        // ================================================
 
         const firebaseConfig = {
             apiKey: "AIzaSyDARLMGxusVHrhjFdMnMZRey951ewGAkzM",
@@ -747,13 +769,22 @@
             const name = document.getElementById('reg-name').value.trim(), email = document.getElementById('reg-email').value.trim(), mobile = document.getElementById('reg-mobile').value.trim(), password = document.getElementById('reg-password').value;
             auth.createUserWithEmailAndPassword(email, password)
                 .then((cred) => db.collection('users').doc(cred.user.uid).set({ uid: cred.user.uid, name, email, mobile, role: 'customer', createdAt: new Date().toISOString() }))
-                .then(() => { showToast('Account ban gaya! Welcome ' + name); document.getElementById('register-form').reset(); })
+                .then(() => {
+                    sendAdminAlert(`🆕 <b>Naya Customer Registered!</b>\n👤 Name: ${escapeHtml(name)}\n📱 Mobile: ${escapeHtml(mobile)}\n📧 Email: ${escapeHtml(email)}`);
+                    showToast('Account ban gaya! Welcome ' + name);
+                    document.getElementById('register-form').reset();
+                })
                 .catch((err) => showToast(err.code === 'auth/email-already-in-use' ? 'Yeh Email ID pehle se registered hai!' : err.message, 'error'));
         }
         function handleLogin(e) {
             e.preventDefault();
-            auth.signInWithEmailAndPassword(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value)
-                .then(() => { showToast('Login successful!'); document.getElementById('login-form').reset(); })
+            const loginEmail = document.getElementById('login-email').value.trim();
+            auth.signInWithEmailAndPassword(loginEmail, document.getElementById('login-password').value)
+                .then(() => {
+                    sendAdminAlert(`✅ <b>Customer Login:</b>\n📧 Email: ${escapeHtml(loginEmail)}`);
+                    showToast('Login successful!');
+                    document.getElementById('login-form').reset();
+                })
                 .catch(() => showToast('Galat Email ID ya password!', 'error'));
         }
         function handleLogout() { auth.signOut(); }
@@ -843,6 +874,7 @@
                     adminRemark: '',
                     status: 'Pending', totalAmount: Number(s.price), paidAmount: 0, paymentMode: 'Pending', utrNumber: '', createdAt: Date.now()
                 });
+                sendAdminAlert(`🔔 <b>Naya Order Aaya Hai!</b>\n🆔 ID: <code>${orderCode}</code>\n👤 Customer: ${escapeHtml(currentUserProfile.name)}\n📱 Mobile: ${escapeHtml(currentUserProfile.mobile || 'N/A')}\n🛠 Service: ${escapeHtml(s.name)}\n💰 Charge: ₹${s.price}`);
                 document.getElementById('order-modal').classList.add('hidden');
                 showToast(`Order ${orderCode} place ho gaya!`);
             } catch (err) {
@@ -899,8 +931,13 @@
         function openUpiModalFromReceipt() { if (activeReceiptOrder) openUpiModal(activeReceiptOrder.id); }
         function submitUTR(e) {
             e.preventDefault(); if (!activeUpiOrder) return;
-            db.collection('orders').doc(activeUpiOrder.id).update({ utrNumber: document.getElementById('upi-utr-input').value.trim(), paymentMode: 'UPI (Verification Pending)' })
-                .then(() => { document.getElementById('upi-modal').classList.add('hidden'); showToast('UTR Number submit ho gaya!', 'success'); })
+            const utrVal = document.getElementById('upi-utr-input').value.trim();
+            db.collection('orders').doc(activeUpiOrder.id).update({ utrNumber: utrVal, paymentMode: 'UPI (Verification Pending)' })
+                .then(() => {
+                    sendAdminAlert(`💳 <b>UTR Submitted!</b>\n🆔 Order: <code>${activeUpiOrder.orderCode}</code>\n👤 Customer: ${escapeHtml(activeUpiOrder.customerName)}\n🔢 UTR: <code>${escapeHtml(utrVal)}</code>`);
+                    document.getElementById('upi-modal').classList.add('hidden');
+                    showToast('UTR Number submit ho gaya!', 'success');
+                })
                 .catch((err) => showToast('Error: ' + err.code, 'error'));
         }
         function openReceipt(id) {
