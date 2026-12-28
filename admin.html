@@ -65,16 +65,19 @@
     <!-- Admin Dashboard -->
     <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col">
         <header class="bg-indigo-950 text-white shadow-lg sticky top-0 z-40">
-            <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <i class="fa-solid fa-shield-halved text-emerald-400 text-xl"></i>
-                    <div>
-                        <h1 class="text-lg font-extrabold leading-tight">TZD Admin Panel</h1>
-                        <p class="text-[11px] text-indigo-200">Live Firebase Control</p>
+            <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <i class="fa-solid fa-shield-halved text-emerald-400 text-xl shrink-0"></i>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-extrabold leading-tight truncate">TZD Admin Panel</h1>
+                        <p class="text-[11px] text-indigo-200 truncate">Live Firebase Control</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Customer Portal</a>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="playOrderSound(true)" title="Test Alert Sound" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/40 text-xs font-semibold flex items-center gap-1">
+                        <i class="fa-solid fa-bell text-emerald-300"></i> <span class="hidden sm:inline">Test Sound</span>
+                    </button>
+                    <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap">Customer Portal</a>
                     <button onclick="handleAdminLogout()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold">Logout</button>
                 </div>
             </div>
@@ -360,11 +363,41 @@
         function showToast(msg, type = 'success') {
             const c = document.getElementById('toast-container');
             const el = document.createElement('div');
-            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium break-words ${type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+            const bg = type === 'error' ? 'bg-rose-600' : (type === 'alert' ? 'bg-indigo-700 border-2 border-emerald-400' : 'bg-emerald-600');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium break-words ${bg}`;
             el.textContent = msg;
             c.appendChild(el);
-            setTimeout(() => el.remove(), 4000);
+            setTimeout(() => el.remove(), type === 'alert' ? 6000 : 4000);
         }
+
+        // ====== LIVE ORDER BEEP SOUND ALERT ======
+        let isFirstOrderLoad = true;
+        let lastOrderCount = 0;
+
+        function playOrderSound(isTest = false) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const playTone = (freq, start, duration) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime + start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + start);
+                    osc.stop(ctx.currentTime + start + duration);
+                };
+                playTone(880, 0, 0.25);
+                playTone(1174.66, 0.22, 0.35);
+                if (isTest) showToast('Alert sound test successful! Naya order aane par yahi awaz aayegi.', 'alert');
+            } catch (e) {
+                if (isTest) showToast('Sound play nahi hua: ' + e.message, 'error');
+            }
+        }
+        // =========================================
 
         async function uploadToCloudinary(file) {
             const formData = new FormData();
@@ -552,7 +585,18 @@
 
         function listenOrders() {
             db.collection('orders').onSnapshot((snap) => {
-                allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                const newOrders = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+                // Live alert sound & toast when a new order arrives
+                if (!isFirstOrderLoad && newOrders.length > lastOrderCount) {
+                    const latest = newOrders[0];
+                    playOrderSound(false);
+                    showToast(`🔔 Naya Order: ${latest.orderCode} (${latest.customerName}) - ${latest.serviceName}`, 'alert');
+                }
+                isFirstOrderLoad = false;
+                lastOrderCount = newOrders.length;
+
+                allOrders = newOrders;
                 const rev = allOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
                 const paid = allOrders.reduce((s, o) => s + Number(o.paidAmount || 0), 0);
                 document.getElementById('stat-total-orders').textContent = allOrders.length;
