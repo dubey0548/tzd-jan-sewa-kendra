@@ -467,7 +467,7 @@
                 waFloat: 'WhatsApp'
             },
             hi: {
-                toggleLabel: 'English', shopTitle: 'TZD जन सेवा केंद्र', shopAddress: 'बनरही, पोस्ट देईडीहा, गोरखपुर, यूपी', adminBtn: 'एडमिन लॉगिन',
+                toggleLabel: 'English', shopTitle: 'TZD जन सेवा केंद्र', shopAddress: 'बनराही, पोस्ट देईडीहा, गोरखपुर, यूपी', adminBtn: 'एडमिन लॉगिन',
                 trackHeading: 'ऑर्डर स्टेटस चेक करें (बिना लॉगिन)', trackSub: 'अपना ऑर्डर आईडी (TZD-123456) या 10 अंकों का मोबाइल नंबर डालें',
                 trackPlaceholder: 'जैसे TZD-123456 या 9876543210', trackBtn: 'खोजें', portalTitle: 'ग्राहक पोर्टल',
                 portalSub: 'अपने ईमेल आईडी से लॉगिन या नया खाता बनाएं', tabLogin: 'लॉगिन', tabRegister: 'नया खाता (साइन अप)',
@@ -490,7 +490,7 @@
                 recCustLbl: 'ग्राहक', recStatLbl: 'स्थिति व माध्यम', recSrvLbl: 'सेवा', recTotLbl: 'कुल बिल',
                 recPaidLbl: 'जमा राशि', recDueLbl: 'बाकी राशि', recClose: 'बंद करें', adminMsgLbl: 'एडमिन संदेश:',
                 footTitle: 'TZD जन सेवा केंद्र',
-                footAddr: 'ग्राम बनरही, पोस्ट देईडीहा, गोला बाजार, जिला गोरखपुर, उत्तर प्रदेश',
+                footAddr: 'ग्राम बनराही, पोस्ट देईडीहा, गोला बाजार, जिला गोरखपुर, उत्तर प्रदेश',
                 footHoursLbl: 'खुलने का समय',
                 footHours: 'सोमवार – रविवार: सुबह 9:00 – शाम 6:00 बजे',
                 footContactLbl: 'संपर्क करें',
@@ -862,21 +862,33 @@
                     documentUrl = documentUrls[0] || '';
                 }
                 const orderCode = 'TZD-' + Math.floor(100000 + Math.random() * 900000);
-                await db.collection('orders').add({
-                    orderCode, date: new Date().toISOString().split('T')[0], userId: auth.currentUser.uid,
-                    customerName: currentUserProfile.name, customerMobile: currentUserProfile.mobile || '', customerEmail: currentUserProfile.email || auth.currentUser.email,
-                    applicantName: document.getElementById('order-applicant-name').value.trim(), serviceName: s.name,
+                const newOrderData = {
+                    orderCode,
+                    date: new Date().toISOString().split('T')[0],
+                    userId: auth.currentUser.uid,
+                    customerName: currentUserProfile.name,
+                    customerMobile: currentUserProfile.mobile || '',
+                    customerEmail: currentUserProfile.email || auth.currentUser.email,
+                    applicantName: document.getElementById('order-applicant-name').value.trim(),
+                    serviceName: s.name,
                     notes: document.getElementById('order-notes').value.trim(),
                     documentUrl,
                     documentUrls,
                     readyCertUrl: '',
                     readyCertUrls: [],
                     adminRemark: '',
-                    status: 'Pending', totalAmount: Number(s.price), paidAmount: 0, paymentMode: 'Pending', utrNumber: '', createdAt: Date.now()
-                });
-                sendAdminAlert(`🔔 <b>Naya Order Aaya Hai!</b>\n🆔 ID: <code>${orderCode}</code>\n👤 Customer: ${escapeHtml(currentUserProfile.name)}\n📱 Mobile: ${escapeHtml(currentUserProfile.mobile || 'N/A')}\n🛠 Service: ${escapeHtml(s.name)}\n💰 Charge: ₹${s.price}`);
+                    status: 'Pending',
+                    totalAmount: Number(s.price),
+                    paidAmount: 0,
+                    paymentMode: 'Pending',
+                    utrNumber: '',
+                    createdAt: Date.now()
+                };
+                const docRef = await db.collection('orders').add(newOrderData);
+                sendAdminAlert(`🔔 <b>Naya Order Aaya Hai!</b>\n🆔 ID: <code>${orderCode}</code>\n👤 Customer: ${escapeHtml(currentUserProfile.name)}\n📱 Mobile: ${escapeHtml(currentUserProfile.mobile || 'N/A')}\n🛠 Service: ${escapeHtml(s.name)}\n💰 Charge: ₹${s.price}\n💳 Payment: Pending`);
                 document.getElementById('order-modal').classList.add('hidden');
-                showToast(`Order ${orderCode} place ho gaya!`);
+                showToast(`Order ${orderCode} place ho gaya! Ab payment complete karein.`);
+                openUpiModal(docRef.id, { id: docRef.id, ...newOrderData });
             } catch (err) {
                 statusText.textContent = 'Upload me dikkat aayi.';
                 showToast('Error: ' + err.message, 'error');
@@ -916,8 +928,10 @@
                     </div></td></tr>`;
             }).join('');
         }
-        function openUpiModal(id) {
-            const o = myOrders.find(x => x.id === id); if (!o) return; activeUpiOrder = o;
+        function openUpiModal(id, directOrderObj = null) {
+            const o = directOrderObj || myOrders.find(x => x.id === id);
+            if (!o) return;
+            activeUpiOrder = o;
             const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
             const upiUrl = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${due}&cu=INR&tn=${encodeURIComponent('Order ' + o.orderCode)}`;
             document.getElementById('upi-order-code').textContent = `${o.orderCode} - ${o.serviceName}`;
