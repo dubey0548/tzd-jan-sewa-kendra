@@ -882,6 +882,9 @@
                     documentUrl = documentUrls[0] || '';
                 }
                 const orderCode = 'TZD-' + Math.floor(100000 + Math.random() * 900000);
+                const priceNum = Number(s.price) || 0;
+                const isFree = priceNum <= 0;
+
                 const newOrderData = {
                     orderCode,
                     date: new Date().toISOString().split('T')[0],
@@ -898,18 +901,22 @@
                     readyCertUrls: [],
                     adminRemark: '',
                     status: 'Pending',
-                    totalAmount: Number(s.price),
+                    totalAmount: priceNum,
                     paidAmount: 0,
-                    paymentMode: 'Pending',
+                    paymentMode: isFree ? 'Free (No Payment)' : 'Pending',
                     utrNumber: '',
                     paymentScreenshotUrl: '',
                     createdAt: Date.now()
                 };
                 const docRef = await db.collection('orders').add(newOrderData);
-                sendAdminAlert(`🔔 <b>Naya Order Aaya Hai!</b>\n🆔 ID: <code>${orderCode}</code>\n👤 Customer: ${escapeHtml(currentUserProfile.name)}\n📱 Mobile: ${escapeHtml(currentUserProfile.mobile || 'N/A')}\n🛠 Service: ${escapeHtml(s.name)}\n💰 Charge: ₹${s.price}\n💳 Payment: Pending`);
+                sendAdminAlert(`🔔 <b>Naya Order Aaya Hai!</b>\n🆔 ID: <code>${orderCode}</code>\n👤 Customer: ${escapeHtml(currentUserProfile.name)}\n📱 Mobile: ${escapeHtml(currentUserProfile.mobile || 'N/A')}\n🛠 Service: ${escapeHtml(s.name)}\n💰 Charge: ₹${priceNum}\n💳 Payment: ${isFree ? 'Free (₹0)' : 'Pending'}`);
                 document.getElementById('order-modal').classList.add('hidden');
-                showToast(`Order ${orderCode} place ho gaya! Ab payment complete karein.`);
-                openUpiModal(docRef.id, { id: docRef.id, ...newOrderData });
+                if (isFree) {
+                    showToast(`Order ${orderCode} safaltapoorvak place ho gaya! (Free Service - Payment ki zaroorat nahi hai)`);
+                } else {
+                    showToast(`Order ${orderCode} place ho gaya! Ab payment complete karein.`);
+                    openUpiModal(docRef.id, { id: docRef.id, ...newOrderData });
+                }
             } catch (err) {
                 statusText.textContent = 'Upload me dikkat aayi.';
                 showToast('Error: ' + err.message, 'error');
@@ -952,8 +959,12 @@
         function openUpiModal(id, directOrderObj = null) {
             const o = directOrderObj || myOrders.find(x => x.id === id);
             if (!o) return;
-            activeUpiOrder = o;
             const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+            if (due <= 0) {
+                showToast('Is order par koi payment baaki nahi hai!', 'info');
+                return;
+            }
+            activeUpiOrder = o;
             const upiUrl = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${due}&cu=INR&tn=${encodeURIComponent('Order ' + o.orderCode)}`;
             document.getElementById('upi-order-code').textContent = `${o.orderCode} - ${o.serviceName}`;
             document.getElementById('upi-amount-display').textContent = formatINR(due);
