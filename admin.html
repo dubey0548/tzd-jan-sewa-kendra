@@ -222,9 +222,19 @@
                     <span class="block text-xs font-bold text-sky-900"><i class="fa-solid fa-images mr-1"></i>Customer Uploaded Documents:</span>
                     <div id="bill-docs-list" class="flex flex-wrap gap-1.5"></div>
                 </div>
-                <div id="bill-utr-box" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs">
-                    <span class="text-sky-700 font-semibold">Customer Submitted UTR:</span>
-                    <span id="bill-utr-text" class="font-mono font-bold text-slate-800 ml-1"></span>
+                <div id="bill-utr-box" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs space-y-2">
+                    <div>
+                        <span class="text-sky-700 font-semibold">Customer Submitted UTR:</span>
+                        <span id="bill-utr-text" class="font-mono font-bold text-slate-800 ml-1 select-all"></span>
+                    </div>
+                    <div id="bill-dup-utr-warn" class="hidden bg-rose-100 border border-rose-300 text-rose-800 rounded-lg px-2.5 py-1.5 text-[11px] font-bold">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i> Savdhaan! Yeh UTR kisi aur order mein bhi submit kiya gaya hai.
+                    </div>
+                    <div id="bill-ss-wrap" class="hidden">
+                        <a id="bill-ss-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                            <i class="fa-solid fa-receipt"></i> Payment Screenshot Dekhein
+                        </a>
+                    </div>
                 </div>
                 <select id="bill-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
                     <option value="Pending">Pending</option>
@@ -235,6 +245,7 @@
                     <option value="Pending">Payment Mode: Pending</option>
                     <option value="Cash">Cash</option>
                     <option value="UPI">UPI</option>
+                    <option value="UPI (Verified)">UPI (Verified)</option>
                     <option value="Net Banking">Net Banking</option>
                 </select>
                 <div class="grid grid-cols-2 gap-3">
@@ -331,6 +342,28 @@
         const CLOUDINARY_UPLOAD_PRESET = "tzd_docs";
         // ===============================
 
+        // ====== FREE TELEGRAM INSTANT NOTIFICATION ======
+        const TELEGRAM_BOT_TOKEN = "9046118090:AAHcUi-mAieOAD7i3HQle_ZvBLatf-Sxtm8";
+        const TELEGRAM_CHAT_ID = "1758050732";
+
+        async function sendAdminAlert(message) {
+            if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+            try {
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: TELEGRAM_CHAT_ID,
+                        text: message,
+                        parse_mode: 'HTML'
+                    })
+                });
+            } catch (e) {
+                console.log('Telegram alert failed:', e);
+            }
+        }
+        // ================================================
+
         // Exact Firebase Config
         const firebaseConfig = {
             apiKey: "AIzaSyDARLMGxusVHrhjFdMnMZRey951ewGAkzM",
@@ -361,19 +394,44 @@
                 .replace(/'/g, '&#39;');
         }
 
+        // ====== DUPLICATE UTR CHECKER ======
+        function getDuplicateUtrSet() {
+            const counts = {};
+            allOrders.forEach(o => {
+                const u = String(o.utrNumber || '').trim();
+                if (u) counts[u] = (counts[u] || 0) + 1;
+            });
+            const dups = new Set();
+            Object.keys(counts).forEach(u => {
+                if (counts[u] > 1) dups.add(u);
+            });
+            return dups;
+        }
+        // ===================================
+
         // ====== PAYMENT STATUS BADGE HELPER ======
-        function getPaymentBadge(o) {
+        function getPaymentBadge(o, dupUtrSet = new Set()) {
             const total = Number(o.totalAmount || 0);
             const paid = Number(o.paidAmount || 0);
             const due = Math.max(0, total - paid);
-            const hasUTR = Boolean(o.utrNumber && String(o.utrNumber).trim() !== '');
+            const utrStr = String(o.utrNumber || '').trim();
+            const hasUTR = Boolean(utrStr !== '');
+            const isDupUtr = hasUTR && dupUtrSet.has(utrStr);
+            const ssBtn = o.paymentScreenshotUrl
+                ? `<a href="${escapeHtml(o.paymentScreenshotUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition">
+                        <i class="fa-solid fa-receipt"></i> Screenshot
+                   </a>`
+                : '';
 
             if (due === 0 && total > 0) {
                 return `<div class="flex flex-col items-start gap-1">
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                 <i class="fa-solid fa-circle-check"></i> Paid
                             </span>
-                            <span class="text-[10px] text-slate-500">${escapeHtml(o.paymentMode || 'UPI')}</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[10px] text-slate-500">${escapeHtml(o.paymentMode || 'UPI')}</span>
+                                ${ssBtn}
+                            </div>
                         </div>`;
             } else if (hasUTR) {
                 return `<div class="flex flex-col items-start gap-1">
@@ -381,8 +439,10 @@
                                 <i class="fa-solid fa-clock-rotate-left"></i> UTR Verify Karein
                             </span>
                             <span class="text-[10px] font-mono bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200 select-all">
-                                UTR: ${escapeHtml(o.utrNumber)}
+                                UTR: ${escapeHtml(utrStr)}
                             </span>
+                            ${isDupUtr ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Duplicate UTR!</span>` : ''}
+                            ${ssBtn}
                         </div>`;
             } else {
                 return `<div class="flex flex-col items-start gap-1">
@@ -394,14 +454,62 @@
             }
         }
 
-        // One-Click Verify & Mark Order Paid
+        // One-Click Verify, Mark Order Paid & Send Telegram Alert
         function markOrderPaid(orderId, totalAmount) {
             if (!confirm('Kya aapko is order ka poora payment mil gaya hai?')) return;
+
+            const orderObj = allOrders.find(x => x.id === orderId) || {};
+            const orderCode = orderObj.orderCode || orderId;
+            const custName = orderObj.customerName || 'Customer';
+            const custMobile = orderObj.customerMobile || 'N/A';
+            const serviceName = orderObj.serviceName || 'Service';
+            const utrVal = orderObj.utrNumber || 'N/A';
+
             db.collection('orders').doc(orderId).update({
                 paidAmount: Number(totalAmount),
                 paymentMode: 'UPI (Verified)'
             })
-            .then(() => showToast('Payment Verified & Paid mark ho gaya!', 'success'))
+            .then(() => {
+                sendAdminAlert(
+                    `✅ <b>Payment Verified & Marked Paid!</b>\n` +
+                    `🆔 Order: <code>${escapeHtml(orderCode)}</code>\n` +
+                    `👤 Customer: ${escapeHtml(custName)}\n` +
+                    `📱 Mobile: ${escapeHtml(custMobile)}\n` +
+                    `🛠 Service: ${escapeHtml(serviceName)}\n` +
+                    `💰 Amount: ₹${Number(totalAmount).toLocaleString('en-IN')}\n` +
+                    `🔢 UTR: <code>${escapeHtml(utrVal)}</code>`
+                );
+                showToast('Payment Verified & Paid mark ho gaya! Telegram alert bhej diya gaya hai.', 'success');
+            })
+            .catch((err) => showToast('Error: ' + err.code, 'error'));
+        }
+
+        // One-Click Reject Fake UTR, Send Telegram Alert & Ask Customer to Pay Again
+        function rejectUtr(orderId, orderCode) {
+            if (!confirm(`Order ${orderCode} ka UTR reject karein? Isse UTR aur screenshot clear ho jayega aur customer ko dobara payment karne ka message chala jayega.`)) return;
+
+            const orderObj = allOrders.find(x => x.id === orderId) || {};
+            const rejectedUtr = orderObj.utrNumber || 'N/A';
+            const custName = orderObj.customerName || 'Customer';
+            const custMobile = orderObj.customerMobile || 'N/A';
+
+            db.collection('orders').doc(orderId).update({
+                utrNumber: '',
+                paymentScreenshotUrl: '',
+                paymentMode: 'Pending',
+                adminRemark: 'Submitted UTR / payment screenshot verify nahi ho paya. Kripya payment complete karke sahi 12-digit UTR aur clear screenshot dobara upload karein.'
+            })
+            .then(() => {
+                sendAdminAlert(
+                    `❌ <b>Fake / Unverified UTR Rejected!</b>\n` +
+                    `🆔 Order: <code>${escapeHtml(orderCode)}</code>\n` +
+                    `👤 Customer: ${escapeHtml(custName)}\n` +
+                    `📱 Mobile: ${escapeHtml(custMobile)}\n` +
+                    `🔢 Rejected UTR: <code>${escapeHtml(rejectedUtr)}</code>\n` +
+                    `ℹ️ Status: Cleared & reset to Payment Pending`
+                );
+                showToast(`Order ${orderCode} ka UTR reject ho gaya! Telegram alert bhej diya gaya hai.`, 'success');
+            })
             .catch((err) => showToast('Error: ' + err.code, 'error'));
         }
         // =========================================
@@ -665,6 +773,7 @@
             const statusFilter = document.getElementById('admin-status-filter').value;
             const paymentFilter = document.getElementById('admin-payment-filter').value;
             const tbody = document.getElementById('admin-orders-tbody');
+            const dupUtrSet = getDuplicateUtrSet();
 
             const filtered = allOrders.filter(o => {
                 const matchText = (o.orderCode || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerMobile || '').includes(q);
@@ -732,14 +841,17 @@
                             </select>
                         </td>
                         <td class="py-3 px-4 whitespace-nowrap">
-                            ${getPaymentBadge(o)}
+                            ${getPaymentBadge(o, dupUtrSet)}
                         </td>
                         <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">${formatINR(total)}</td>
                         <td class="py-3 px-4 text-right font-semibold text-emerald-600 whitespace-nowrap">${formatINR(paid)}</td>
                         <td class="py-3 px-4 text-right font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'} whitespace-nowrap">${formatINR(due)}</td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1">
-                                ${(due > 0 && hasUTR) ? `<button onclick="markOrderPaid('${escapeHtml(o.id)}', ${total})" title="Verify & Mark Paid" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-check"></i> Verify</button>` : ''}
+                                ${(due > 0 && hasUTR) ? `
+                                    <button onclick="markOrderPaid('${escapeHtml(o.id)}', ${total})" title="Verify & Mark Paid" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-check"></i> Verify</button>
+                                    <button onclick="rejectUtr('${escapeHtml(o.id)}', '${escapeHtml(o.orderCode)}')" title="Reject Fake UTR" class="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-xmark"></i> Reject</button>
+                                ` : ''}
                                 ${docsHtml}
                                 ${certsHtml}
                                 <button onclick="editBill('${escapeHtml(o.id)}')" title="Edit Bill, Remark & Certificate" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs"><i class="fa-solid fa-pen"></i></button>
@@ -776,11 +888,30 @@
             }
 
             const utrBox = document.getElementById('bill-utr-box');
-            if (o.utrNumber) {
-                document.getElementById('bill-utr-text').textContent = o.utrNumber;
+            const dupWarn = document.getElementById('bill-dup-utr-warn');
+            const ssWrap = document.getElementById('bill-ss-wrap');
+            const ssLink = document.getElementById('bill-ss-link');
+            const utrStr = String(o.utrNumber || '').trim();
+            const dupUtrSet = getDuplicateUtrSet();
+
+            if (utrStr || o.paymentScreenshotUrl) {
+                document.getElementById('bill-utr-text').textContent = utrStr || 'N/A';
+                if (utrStr && dupUtrSet.has(utrStr)) {
+                    dupWarn.classList.remove('hidden');
+                } else {
+                    dupWarn.classList.add('hidden');
+                }
+                if (o.paymentScreenshotUrl) {
+                    ssLink.href = o.paymentScreenshotUrl;
+                    ssWrap.classList.remove('hidden');
+                } else {
+                    ssWrap.classList.add('hidden');
+                }
                 utrBox.classList.remove('hidden');
             } else {
                 utrBox.classList.add('hidden');
+                dupWarn.classList.add('hidden');
+                ssWrap.classList.add('hidden');
             }
 
             // Show all existing uploaded ready certificates
@@ -929,7 +1060,7 @@
         }
 
         function exportCSV() {
-            const headers = ['Order ID', 'Date', 'Customer', 'Mobile', 'Service', 'Status', 'Mode', 'UTR', 'Total', 'Paid', 'Due', 'Admin Remark'];
+            const headers = ['Order ID', 'Date', 'Customer', 'Mobile', 'Service', 'Status', 'Mode', 'UTR', 'Payment Screenshot', 'Total', 'Paid', 'Due', 'Admin Remark'];
             const rows = allOrders.map(o => [
                 csvCell(o.orderCode),
                 csvCell(o.date),
@@ -939,6 +1070,7 @@
                 csvCell(o.status),
                 csvCell(o.paymentMode || 'Pending'),
                 csvCell(o.utrNumber || ''),
+                csvCell(o.paymentScreenshotUrl || ''),
                 o.totalAmount || 0,
                 o.paidAmount || 0,
                 Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0)),
