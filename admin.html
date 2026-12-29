@@ -139,6 +139,12 @@
                             <option value="Processing">Processing</option>
                             <option value="Completed">Completed</option>
                         </select>
+                        <select id="admin-payment-filter" onchange="renderOrders()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none bg-white font-medium">
+                            <option value="All">All Payments</option>
+                            <option value="UTR">UTR Verify Karein</option>
+                            <option value="Pending">Payment Pending</option>
+                            <option value="Paid">Paid</option>
+                        </select>
                         <input type="text" id="admin-search" oninput="renderOrders()" placeholder="Search name, mobile, ID..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none bg-white flex-1 sm:w-60">
                     </div>
                 </div>
@@ -150,7 +156,7 @@
                                 <th class="py-3 px-4">Customer</th>
                                 <th class="py-3 px-4">Service / Remark</th>
                                 <th class="py-3 px-4">Status (Quick Change)</th>
-                                <th class="py-3 px-4">Mode / UTR</th>
+                                <th class="py-3 px-4">Payment / UTR</th>
                                 <th class="py-3 px-4 text-right">Total</th>
                                 <th class="py-3 px-4 text-right">Paid</th>
                                 <th class="py-3 px-4 text-right">Due</th>
@@ -354,6 +360,51 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
+
+        // ====== PAYMENT STATUS BADGE HELPER ======
+        function getPaymentBadge(o) {
+            const total = Number(o.totalAmount || 0);
+            const paid = Number(o.paidAmount || 0);
+            const due = Math.max(0, total - paid);
+            const hasUTR = Boolean(o.utrNumber && String(o.utrNumber).trim() !== '');
+
+            if (due === 0 && total > 0) {
+                return `<div class="flex flex-col items-start gap-1">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                <i class="fa-solid fa-circle-check"></i> Paid
+                            </span>
+                            <span class="text-[10px] text-slate-500">${escapeHtml(o.paymentMode || 'UPI')}</span>
+                        </div>`;
+            } else if (hasUTR) {
+                return `<div class="flex flex-col items-start gap-1">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 animate-pulse">
+                                <i class="fa-solid fa-clock-rotate-left"></i> UTR Verify Karein
+                            </span>
+                            <span class="text-[10px] font-mono bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200 select-all">
+                                UTR: ${escapeHtml(o.utrNumber)}
+                            </span>
+                        </div>`;
+            } else {
+                return `<div class="flex flex-col items-start gap-1">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                <i class="fa-solid fa-triangle-exclamation"></i> Payment Pending
+                            </span>
+                            <span class="text-[10px] text-slate-500">${escapeHtml(o.paymentMode || 'Pending')}</span>
+                        </div>`;
+            }
+        }
+
+        // One-Click Verify & Mark Order Paid
+        function markOrderPaid(orderId, totalAmount) {
+            if (!confirm('Kya aapko is order ka poora payment mil gaya hai?')) return;
+            db.collection('orders').doc(orderId).update({
+                paidAmount: Number(totalAmount),
+                paymentMode: 'UPI (Verified)'
+            })
+            .then(() => showToast('Payment Verified & Paid mark ho gaya!', 'success'))
+            .catch((err) => showToast('Error: ' + err.code, 'error'));
+        }
+        // =========================================
 
         // Safe CSV cell formatter
         function csvCell(val) {
@@ -612,12 +663,29 @@
         function renderOrders() {
             const q = (document.getElementById('admin-search').value || '').toLowerCase();
             const statusFilter = document.getElementById('admin-status-filter').value;
+            const paymentFilter = document.getElementById('admin-payment-filter').value;
             const tbody = document.getElementById('admin-orders-tbody');
 
             const filtered = allOrders.filter(o => {
                 const matchText = (o.orderCode || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerMobile || '').includes(q);
                 const matchStatus = statusFilter === 'All' || (o.status || 'Pending') === statusFilter;
-                return matchText && matchStatus;
+
+                // Payment Filter Logic
+                const total = Number(o.totalAmount || 0);
+                const paid = Number(o.paidAmount || 0);
+                const due = Math.max(0, total - paid);
+                const hasUTR = Boolean(o.utrNumber && String(o.utrNumber).trim() !== '');
+
+                let matchPayment = true;
+                if (paymentFilter === 'Paid') {
+                    matchPayment = (due === 0 && total > 0);
+                } else if (paymentFilter === 'UTR') {
+                    matchPayment = (due > 0 && hasUTR);
+                } else if (paymentFilter === 'Pending') {
+                    matchPayment = (due > 0 && !hasUTR);
+                }
+
+                return matchText && matchStatus && matchPayment;
             });
 
             if (filtered.length === 0) {
@@ -626,8 +694,17 @@
             }
 
             tbody.innerHTML = filtered.map(o => {
-                const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
+                const total = Number(o.totalAmount || 0);
+                const paid = Number(o.paidAmount || 0);
+                const due = Math.max(0, total - paid);
+                const hasUTR = Boolean(o.utrNumber && String(o.utrNumber).trim() !== '');
                 const curStatus = o.status || 'Pending';
+
+                // Row highlighting based on payment state
+                const rowBgClass = (due > 0 && hasUTR)
+                    ? 'bg-indigo-50/70 hover:bg-indigo-50'
+                    : (due > 0 ? 'bg-rose-50/50 hover:bg-rose-50' : 'hover:bg-slate-50');
+
                 const docs = getOrderDocs(o);
                 const docsHtml = docs.map((url, idx) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Customer Document ${idx + 1}" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-0.5"><i class="fa-solid fa-image"></i>${docs.length > 1 ? idx + 1 : ''}</a>`).join('');
 
@@ -636,11 +713,11 @@
 
                 const remarkText = o.adminRemark ? ` Note: ${o.adminRemark}` : '';
                 const certText = certs.length > 0 ? ` Ready Certificate(s): ${certs.join(' , ')}` : '';
-                const wa = encodeURIComponent(`Namaste ${o.customerName || ''} ji, TZD Jan Sewa Kendra order (${o.orderCode || ''}): Status: ${curStatus}, Total: ₹${o.totalAmount || 0}, Paid: ₹${o.paidAmount || 0}, Due: ₹${due}.${remarkText}${certText}`);
+                const wa = encodeURIComponent(`Namaste ${o.customerName || ''} ji, TZD Jan Sewa Kendra order (${o.orderCode || ''}): Status: ${curStatus}, Total: ₹${total}, Paid: ₹${paid}, Due: ₹${due}.${remarkText}${certText}`);
                 const safeMobile = encodeURIComponent(String(o.customerMobile || '').replace(/\D/g, ''));
 
                 return `
-                    <tr class="hover:bg-slate-50">
+                    <tr class="${rowBgClass} transition">
                         <td class="py-3 px-4 whitespace-nowrap"><div class="font-mono font-bold text-indigo-700 text-xs">${escapeHtml(o.orderCode)}</div><div class="text-[11px] text-slate-500">${escapeHtml(o.date)}</div></td>
                         <td class="py-3 px-4 whitespace-nowrap"><div class="font-semibold">${escapeHtml(o.customerName)}</div><div class="text-[11px] text-slate-500">+91 ${escapeHtml(o.customerMobile)}</div></td>
                         <td class="py-3 px-4">
@@ -654,15 +731,15 @@
                                 <option value="Completed" ${curStatus === 'Completed' ? 'selected' : ''}>Completed</option>
                             </select>
                         </td>
-                        <td class="py-3 px-4 text-xs whitespace-nowrap">
-                            <div>${escapeHtml(o.paymentMode || 'Pending')}</div>
-                            ${o.utrNumber ? `<div class="text-[10px] font-mono text-sky-700 mt-0.5">UTR: ${escapeHtml(o.utrNumber)}</div>` : ''}
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            ${getPaymentBadge(o)}
                         </td>
-                        <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">${formatINR(o.totalAmount)}</td>
-                        <td class="py-3 px-4 text-right font-semibold text-emerald-600 whitespace-nowrap">${formatINR(o.paidAmount)}</td>
-                        <td class="py-3 px-4 text-right font-bold text-amber-600 whitespace-nowrap">${formatINR(due)}</td>
+                        <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">${formatINR(total)}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-emerald-600 whitespace-nowrap">${formatINR(paid)}</td>
+                        <td class="py-3 px-4 text-right font-bold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'} whitespace-nowrap">${formatINR(due)}</td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1">
+                                ${(due > 0 && hasUTR) ? `<button onclick="markOrderPaid('${escapeHtml(o.id)}', ${total})" title="Verify & Mark Paid" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-check"></i> Verify</button>` : ''}
                                 ${docsHtml}
                                 ${certsHtml}
                                 <button onclick="editBill('${escapeHtml(o.id)}')" title="Edit Bill, Remark & Certificate" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs"><i class="fa-solid fa-pen"></i></button>
