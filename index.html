@@ -298,12 +298,22 @@
                 <a id="upi-pay-link" href="#" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-mobile-screen-button"></i> <span id="t-upi-pay-app">Pay via UPI App (PhonePe / GPay)</span>
                 </a>
-                <form onsubmit="submitUTR(event)" class="text-left border-t border-slate-200 pt-3 space-y-2">
-                    <label id="t-upi-utr-lbl" class="block text-[11px] font-semibold text-slate-600">Payment karne ke baad UTR / Ref No. daalein:</label>
-                    <div class="flex gap-2">
-                        <input type="text" id="upi-utr-input" required placeholder="e.g. 435612345678" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500">
-                        <button id="t-upi-utr-btn" type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Submit</button>
+                <form onsubmit="submitUTR(event)" class="text-left border-t border-slate-200 pt-3 space-y-2.5">
+                    <p id="t-upi-warning" class="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-2.5 py-1.5 font-medium">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                        Payment karne ke baad hi <strong>12-digit UTR No.</strong> aur <strong>Screenshot</strong> daalein. Galat UTR par order cancel ho jayega.
+                    </p>
+                    <div>
+                        <label id="t-upi-utr-lbl" class="block text-[11px] font-semibold text-slate-600 mb-1">12-Digit UTR / Ref No. *</label>
+                        <input type="text" id="upi-utr-input" required maxlength="12" minlength="12" pattern="[0-9]{12}" inputmode="numeric" placeholder="e.g. 435612345678" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500 font-mono">
                     </div>
+                    <div>
+                        <label id="t-upi-ss-lbl" class="block text-[11px] font-semibold text-slate-600 mb-1">Payment Screenshot (PNG / JPG) *</label>
+                        <input type="file" id="upi-screenshot-file" required accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-[11px] bg-slate-50 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700">
+                    </div>
+                    <button id="t-upi-utr-btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                        Verify Payment & Submit
+                    </button>
                 </form>
             </div>
         </div>
@@ -456,7 +466,11 @@
                 uploadHint: 'Keval PNG ya Image document file select karein. Ek saath multiple files select kar sakte hain.',
                 orderCancel: 'Cancel', orderConfirm: 'Confirm Order',
                 upiTitle: 'UPI Payment', upiAmtLbl: 'Amount to Pay', upiPayApp: 'Pay via UPI App (PhonePe / GPay)',
-                upiUtrLbl: 'Payment karne ke baad UTR / Ref No. daalein:', upiUtrBtn: 'Submit', recBadge: 'Payment Receipt',
+                upiUtrLbl: '12-Digit UTR / Ref No. *',
+                upiSsLbl: 'Payment Screenshot (PNG / JPG) *',
+                upiWarning: 'Payment karne ke baad hi 12-digit UTR No. aur Screenshot daalein. Galat UTR par order cancel ho jayega.',
+                upiUtrBtn: 'Verify Payment & Submit',
+                recBadge: 'Payment Receipt',
                 recCustLbl: 'Customer', recStatLbl: 'Status & Mode', recSrvLbl: 'Service', recTotLbl: 'Total Bill',
                 recPaidLbl: 'Paid Amount', recDueLbl: 'Pending Due', recClose: 'Close', adminMsgLbl: 'Admin Message:',
                 footTitle: 'TZD Jan Sewa Kendra',
@@ -486,7 +500,11 @@
                 uploadHint: 'केवल PNG या Image डॉक्यूमेंट फाइल चुनें। एक साथ कई फाइलें सेलेक्ट करके भेज सकते हैं।',
                 orderCancel: 'रद्द करें', orderConfirm: 'ऑर्डर पक्का करें',
                 upiTitle: 'UPI पेमेंट', upiAmtLbl: 'भुगतान की राशि', upiPayApp: 'UPI ऐप से पेमेंट करें (PhonePe / GPay)',
-                upiUtrLbl: 'पेमेंट करने के बाद UTR / Ref नंबर डालें:', upiUtrBtn: 'जमा करें', recBadge: 'पेमेंट रसीद',
+                upiUtrLbl: '12 अंकों का UTR / Ref नंबर *',
+                upiSsLbl: 'पेमेंट का स्क्रीनशॉट (PNG / JPG) *',
+                upiWarning: 'पेमेंट करने के बाद ही 12 अंकों का UTR नंबर और स्क्रीनशॉट डालें। गलत UTR डालने पर ऑर्डर रद्द कर दिया जाएगा।',
+                upiUtrBtn: 'पेमेंट वेरिफाई व जमा करें',
+                recBadge: 'पेमेंट रसीद',
                 recCustLbl: 'ग्राहक', recStatLbl: 'स्थिति व माध्यम', recSrvLbl: 'सेवा', recTotLbl: 'कुल बिल',
                 recPaidLbl: 'जमा राशि', recDueLbl: 'बाकी राशि', recClose: 'बंद करें', adminMsgLbl: 'एडमिन संदेश:',
                 footTitle: 'TZD जन सेवा केंद्र',
@@ -549,7 +567,9 @@
             document.getElementById('t-upi-title').innerHTML = `<i class="fa-solid fa-qrcode mr-1.5"></i>${t('upiTitle')}`;
             document.getElementById('t-upi-amt-lbl').textContent = t('upiAmtLbl');
             document.getElementById('t-upi-pay-app').textContent = t('upiPayApp');
+            document.getElementById('t-upi-warning').innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>${t('upiWarning')}`;
             document.getElementById('t-upi-utr-lbl').textContent = t('upiUtrLbl');
+            document.getElementById('t-upi-ss-lbl').textContent = t('upiSsLbl');
             document.getElementById('t-upi-utr-btn').textContent = t('upiUtrBtn');
             document.getElementById('t-rec-badge').textContent = t('recBadge');
             document.getElementById('t-rec-cust-lbl').textContent = t('recCustLbl');
@@ -882,6 +902,7 @@
                     paidAmount: 0,
                     paymentMode: 'Pending',
                     utrNumber: '',
+                    paymentScreenshotUrl: '',
                     createdAt: Date.now()
                 };
                 const docRef = await db.collection('orders').add(newOrderData);
@@ -940,20 +961,64 @@
             document.getElementById('upi-id-text').textContent = `UPI ID: ${SHOP_UPI_ID}`;
             document.getElementById('upi-pay-link').href = upiUrl;
             document.getElementById('upi-utr-input').value = o.utrNumber || '';
+            const ssInput = document.getElementById('upi-screenshot-file');
+            if (ssInput) ssInput.value = '';
             document.getElementById('upi-modal').classList.remove('hidden');
         }
         function openUpiModalFromReceipt() { if (activeReceiptOrder) openUpiModal(activeReceiptOrder.id); }
-        function submitUTR(e) {
-            e.preventDefault(); if (!activeUpiOrder) return;
+
+        async function submitUTR(e) {
+            e.preventDefault();
+            if (!activeUpiOrder) return;
+
             const utrVal = document.getElementById('upi-utr-input').value.trim();
-            db.collection('orders').doc(activeUpiOrder.id).update({ utrNumber: utrVal, paymentMode: 'UPI (Verification Pending)' })
-                .then(() => {
-                    sendAdminAlert(`💳 <b>UTR Submitted!</b>\n🆔 Order: <code>${activeUpiOrder.orderCode}</code>\n👤 Customer: ${escapeHtml(activeUpiOrder.customerName)}\n🔢 UTR: <code>${escapeHtml(utrVal)}</code>`);
-                    document.getElementById('upi-modal').classList.add('hidden');
-                    showToast('UTR Number submit ho gaya!', 'success');
-                })
-                .catch((err) => showToast('Error: ' + err.code, 'error'));
+            if (!/^[0-9]{12}$/.test(utrVal)) {
+                showToast('Kripya sahi 12-digit numeric UTR / Ref number daalein!', 'error');
+                return;
+            }
+
+            const ssInput = document.getElementById('upi-screenshot-file');
+            const ssFile = ssInput && ssInput.files && ssInput.files[0];
+            if (!ssFile) {
+                showToast('Kripya payment success ka screenshot upload karein!', 'error');
+                return;
+            }
+            if (!isAllowedImageFile(ssFile)) {
+                showToast('Sirf PNG ya JPG/JPEG screenshot image hi upload karein!', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('t-upi-utr-btn');
+            btn.disabled = true;
+            btn.textContent = currentLang === 'hi' ? 'अपलोड हो रहा है...' : 'Uploading & Submitting...';
+
+            try {
+                const paymentScreenshotUrl = await uploadToCloudinary(ssFile);
+                await db.collection('orders').doc(activeUpiOrder.id).update({
+                    utrNumber: utrVal,
+                    paymentScreenshotUrl,
+                    paymentMode: 'UPI (Verification Pending)'
+                });
+
+                sendAdminAlert(
+                    `💳 <b>UTR + Screenshot Submitted!</b>\n` +
+                    `🆔 Order: <code>${activeUpiOrder.orderCode}</code>\n` +
+                    `👤 Customer: ${escapeHtml(activeUpiOrder.customerName)}\n` +
+                    `🔢 UTR: <code>${escapeHtml(utrVal)}</code>\n` +
+                    `🖼 Screenshot: ${paymentScreenshotUrl}`
+                );
+
+                document.getElementById('upi-modal').classList.add('hidden');
+                if (ssInput) ssInput.value = '';
+                showToast('UTR aur Screenshot submit ho gaya! Bank verify hone ke baad order approve hoga.', 'success');
+            } catch (err) {
+                showToast('Error: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = t('upiUtrBtn');
+            }
         }
+
         function openReceipt(id) {
             const o = myOrders.find(x => x.id === id); if (!o) return; activeReceiptOrder = o;
             const due = Math.max(0, (o.totalAmount || 0) - (o.paidAmount || 0));
